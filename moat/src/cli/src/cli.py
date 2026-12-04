@@ -1,8 +1,14 @@
+import sys
+
 import click
+from database import Database
+from events import EventLogger
 from ingestor import IngestionController
 from models import ObjectTypeEnum
 from policy_evaluator import PolicyEvaluator
 from worker import Worker
+from workflow import WorkflowRunner, render_cronjobs
+from workflow.src.workflow_config import WorkflowConfig
 
 
 @click.group()
@@ -51,6 +57,44 @@ def start_worker():
     worker: Worker = Worker()
     worker.start()
 
+
+@cli.command()
+@click.option("--name", required=True, help="Name of the workflow defined in config")
+@click.option(
+    "--enqueue",
+    is_flag=True,
+    default=False,
+    help="Hand the run to a celery worker instead of running it in this process",
+)
+def run_workflow(name: str, enqueue: bool):
+    database: Database = Database()
+    database.connect()
+    workflow_runner: WorkflowRunner = WorkflowRunner(
+        database=database, event_logger=EventLogger()
+    )
+    if enqueue:
+        workflow_runner.enqueue(name=name, trigger_type="manual")
+        return
+    # non-zero exit so schedulers (e.g. kubernetes CronJobs) see the failure
+    sys.exit(0 if workflow_runner.run(name=name) else 1)
+
+
+@cli.command()
+@click.option("--image", required=True, help="Moat image the CronJobs run, e.g. ghcr.io/moat-io/moat:0.21.0")
+@click.option("--namespace", default="moat")
+@click.option("--config-map", default="moat-api-config", help="ConfigMap holding config.yaml")
+@click.option("--secret", default="env-secret", help="Secret loaded as environment variables")
+def render_workflow_cronjobs(image: str, namespace: str, config_map: str, secret: str):
+    """Print CronJob manifests for cron-triggered workflows (workflow.scheduler: kubernetes)."""
+    click.echo(
+        render_cronjobs(
+            workflows=WorkflowConfig().load().workflows or {},
+            image=image,
+            namespace=namespace,
+            config_map=config_map,
+            secret=secret,
+        )
+    )
 
 if __name__ == "__main__":
     cli()

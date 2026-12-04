@@ -6,6 +6,7 @@ from services.bundle import BundleService
 from events import EventLogger
 from policy_evaluator import PolicyEvaluator
 from policy_evaluator.src.policy_evaluator_config import PolicyEvaluatorConfig
+from workflow import WorkflowRunner
 
 logger: Logger = get_logger("worker")
 
@@ -19,6 +20,9 @@ class Worker:
         self.policy_evaluator_config: PolicyEvaluatorConfig = (
             PolicyEvaluatorConfig().load()
         )
+        self.workflow_runner: WorkflowRunner = WorkflowRunner(
+            database=self.database, event_logger=self.event_logger
+        )
 
     def start(self):
         self.event_logger.log_event(asset="worker", action="start")
@@ -28,8 +32,10 @@ class Worker:
         )
 
         while True:
-            self._refresh_bundle()
+            bundle_changed: bool = self._refresh_bundle()
             self._clean_up_bundle_storage()
+            if bundle_changed:
+                self._enqueue_bundle_change_workflows()
             self._wait()
 
     def _wait(self):
@@ -38,7 +44,7 @@ class Worker:
 
         self.event_logger.log_event(asset="worker", action="heartbeat")
 
-    def _refresh_bundle(self) -> None:
+    def _refresh_bundle(self) -> bool:
         try:
             logger.info("Starting bundle refresh")
             previous_e_tag: str | None = self._get_bundle_e_tag()
@@ -48,13 +54,18 @@ class Worker:
 
         except Exception as e:
             logger.error(f"Error refreshing bundle: {e}")
-            return
+            return False
 
-        if (
-            self.policy_evaluator_config.evaluate_on_bundle_change
-            and self._get_bundle_e_tag() != previous_e_tag
-        ):
+        bundle_changed: bool = self._get_bundle_e_tag() != previous_e_tag
+        if self.policy_evaluator_config.evaluate_on_bundle_change and bundle_changed:
             self._evaluate_policy()
+        return bundle_changed
+
+    def _enqueue_bundle_change_workflows(self) -> None:
+        try:
+            self.workflow_runner.enqueue_triggered(trigger_type="bundle_change")
+        except Exception as e:
+            logger.error(f"Error queueing bundle_change workflows: {e}")
 
     def _get_bundle_e_tag(self) -> str | None:
         """ETag of the current bundle for the evaluator's platform; a new bundle means its data or policy changed."""

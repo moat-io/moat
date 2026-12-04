@@ -1,0 +1,27 @@
+# local demo of workflows: CONFIG_FILE_PATH=moat/config/config.workflow_demo.yaml
+config.base: moat/config/config.yaml
+
+workflow.scheduler: native
+workflow.broker_url: redis://localhost:6379/0
+workflow.workflows:
+  every_30s:
+    trigger: {type: interval, interval_s: 30}
+    steps:
+      - action: refresh_bundle
+        args: {platform: trino}
+  every_minute:
+    trigger: {type: cron, cron: "* * * * *"}
+    steps:
+      - action: refresh_bundle
+        args: {platform: trino}
+      - action: evaluate_policy
+  after_every_minute:
+    trigger: {type: workflow_success, workflow: every_minute}
+    steps:
+      - action: evaluate_policy
+  by_hand_broken:
+    trigger: {type: manual}
+    steps:
+      - action: ingest
+        args: {connector_name: does_not_exist, object_type: principal, platform: demo}
+      - action: evaluate_policy

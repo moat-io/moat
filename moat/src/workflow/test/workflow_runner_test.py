@@ -1,0 +1,181 @@
+from typing import Any, Generator
+from unittest import mock
+
+import pytest
+import yaml
+from database import Database
+from models import WorkflowExecutionDbo, WorkflowStepExecutionDbo
+from sqlalchemy import select
+
+from ..src import workflow_runner as workflow_runner_module
+from ..src.celery_app import build_beat_schedule
+from ..src.kubernetes_cronjobs import render_cronjobs
+from ..src.workflow_config import WorkflowConfig
+from ..src.workflow_runner import WorkflowRunner
+
+WORKFLOWS: dict = {
+    "nightly": {
+        "trigger": {"type": "cron", "cron": "0 2 * * 1"},
+        "steps": [{"action": "a", "args": {"x": 1}}, {"action": "b"}],
+    },
+    "timed": {"trigger": {"type": "interval", "interval_s": 60}, "steps": [{"action": "b"}]},
+    "on_bundle": {"trigger": {"type": "bundle_change"}, "steps": [{"action": "b"}]},
+    "by_hand": {"trigger": {"type": "manual"}, "steps": [{"action": "a"}]},
+    "after_nightly": {"trigger": {"type": "workflow_success", "workflow": "nightly"}, "steps": [{"action": "b"}]},
+}
+
+
+@pytest.fixture
+def runner(database_empty: Database) -> Generator[WorkflowRunner, Any, None]:
+    runner = WorkflowRunner(database=database_empty, event_logger=mock.Mock())
+    runner.actions = {"a": mock.Mock(), "b": mock.Mock()}
+    runner.workflows = WORKFLOWS
+    runner.validate()
+    # never reach a real broker from tests
+    with mock.patch.object(workflow_runner_module, "celery_app"):
+        yield runner
+
+
+def _execution(runner: WorkflowRunner, execution_id: int) -> tuple:
+    with runner.database.Session() as session:
+        execution = session.get(WorkflowExecutionDbo, execution_id)
+        steps = session.scalars(
+            select(WorkflowStepExecutionDbo)
+            .where(WorkflowStepExecutionDbo.workflow_execution_id == execution_id)
+            .order_by(WorkflowStepExecutionDbo.step_index)
+        ).all()
+        return execution, [(s.action, s.status) for s in steps]
+
+
+def _latest_execution_id(runner: WorkflowRunner, name: str | None = None) -> int:
+    query = select(WorkflowExecutionDbo.id).order_by(WorkflowExecutionDbo.id.desc())
+    if name:
+        query = query.where(WorkflowExecutionDbo.workflow_name == name)
+    with runner.database.Session() as session:
+        return session.scalar(query)
+
+
+def test_run_records_steps_in_order(runner: WorkflowRunner) -> None:
+    assert runner.run("nightly", trigger_type="cron") is True
+    runner.actions["a"].assert_called_once_with(x=1)
+    runner.actions["b"].assert_called_once_with()
+
+    execution, steps = _execution(runner, _latest_execution_id(runner, "nightly"))
+    assert (execution.workflow_name, execution.trigger_type, execution.status) == ("nightly", "cron", "success")
+    assert execution.started_at and execution.completed_at
+    assert steps == [("a", "success"), ("b", "success")]
+
+
+def test_run_stops_at_failing_step(runner: WorkflowRunner) -> None:
+    runner.actions["a"].side_effect = RuntimeError("boom")
+    assert runner.run("nightly") is False
+    runner.actions["b"].assert_not_called()
+
+    execution, steps = _execution(runner, _latest_execution_id(runner))
+    assert execution.status == "failure"
+    assert "boom" in execution.error
+    assert steps == [("a", "failure")]
+
+
+def test_enqueue_records_queued_execution_and_runs_it(runner: WorkflowRunner) -> None:
+    with mock.patch.object(workflow_runner_module, "celery_app") as celery_app:
+        execution_id = runner.enqueue("by_hand", trigger_type="manual")
+    celery_app.send_task.assert_called_once_with("workflow.run", args=("by_hand", "manual", execution_id))
+    assert _execution(runner, execution_id)[0].status == "queued"
+
+    # what the celery task does with the queued row
+    runner.run("by_hand", trigger_type="manual", execution_id=execution_id)
+    assert _execution(runner, execution_id)[0].status == "success"
+
+
+def test_enqueue_marks_failure_when_broker_is_down(runner: WorkflowRunner) -> None:
+    with mock.patch.object(workflow_runner_module, "celery_app") as celery_app:
+        celery_app.send_task.side_effect = ConnectionError("no broker")
+        with pytest.raises(ConnectionError):
+            runner.enqueue("by_hand", trigger_type="manual")
+    assert _execution(runner, _latest_execution_id(runner))[0].status == "failure"
+
+
+def test_enqueue_triggered_only_matching_workflows(runner: WorkflowRunner) -> None:
+    with mock.patch.object(runner, "enqueue") as enqueue:
+        runner.enqueue_triggered("bundle_change")
+    enqueue.assert_called_once_with(name="on_bundle", trigger_type="bundle_change")
+
+
+@pytest.mark.parametrize("fails, expected_enqueues", [(False, 1), (True, 0)])
+def test_success_enqueues_downstream(runner: WorkflowRunner, fails: bool, expected_enqueues: int) -> None:
+    runner.actions["b"].side_effect = RuntimeError("boom") if fails else None
+    with mock.patch.object(runner, "enqueue") as enqueue:
+        runner.run("nightly")
+    assert enqueue.call_count == expected_enqueues
+    if expected_enqueues:
+        enqueue.assert_called_once_with(name="after_nightly", trigger_type="workflow_success")
+
+
+def test_downstream_enqueue_failure_keeps_upstream_success(runner: WorkflowRunner) -> None:
+    with mock.patch.object(runner, "enqueue", side_effect=ConnectionError("no broker")):
+        assert runner.run("nightly") is True
+    assert _execution(runner, _latest_execution_id(runner, "nightly"))[0].status == "success"
+
+
+def test_run_unknown_workflow_raises(runner: WorkflowRunner) -> None:
+    with pytest.raises(ValueError):
+        runner.run("missing")
+
+
+@pytest.mark.parametrize(
+    "scheduler, workflow",
+    [
+        ("native", {"trigger": {"type": "hourly"}, "steps": [{"action": "a"}]}),
+        ("native", {"trigger": {"type": "cron", "cron": "0 2 * *"}, "steps": [{"action": "a"}]}),
+        ("native", {"trigger": {"type": "cron", "cron": "99 2 * * *"}, "steps": [{"action": "a"}]}),
+        ("native", {"trigger": {"type": "interval"}, "steps": [{"action": "a"}]}),
+        ("kubernetes", {"trigger": {"type": "interval", "interval_s": 5}, "steps": [{"action": "a"}]}),
+        ("native", {"trigger": {"type": "manual"}, "steps": []}),
+        ("native", {"trigger": {"type": "manual"}, "steps": [{"action": "nope"}]}),
+        ("native", {"trigger": {"type": "workflow_success", "workflow": "missing"}, "steps": [{"action": "a"}]}),
+        ("native", {"trigger": {"type": "workflow_success", "workflow": "bad"}, "steps": [{"action": "a"}]}),
+    ],
+)
+def test_validate_rejects_bad_config(runner: WorkflowRunner, scheduler: str, workflow: dict) -> None:
+    runner.config.scheduler = scheduler
+    runner.workflows = {"bad": workflow}
+    with pytest.raises(ValueError):
+        runner.validate()
+
+
+def test_validate_rejects_workflow_success_cycle(runner: WorkflowRunner) -> None:
+    runner.workflows = {
+        "x": {"trigger": {"type": "workflow_success", "workflow": "y"}, "steps": [{"action": "a"}]},
+        "y": {"trigger": {"type": "workflow_success", "workflow": "x"}, "steps": [{"action": "a"}]},
+    }
+    with pytest.raises(ValueError, match="cycle"):
+        runner.validate()
+
+
+def test_beat_schedule_native_only() -> None:
+    config = WorkflowConfig()
+    config.workflows = WORKFLOWS
+    schedule = build_beat_schedule(config)
+    assert set(schedule) == {"workflow:nightly", "workflow:timed"}
+    assert schedule["workflow:nightly"]["args"] == ("nightly", "cron")
+    assert schedule["workflow:nightly"]["schedule"].hour == {2}
+    assert schedule["workflow:nightly"]["schedule"].day_of_week == {1}
+    assert schedule["workflow:timed"]["schedule"] == 60.0
+
+    config.scheduler = "kubernetes"
+    assert build_beat_schedule(config) == {}
+
+
+def test_render_cronjobs() -> None:
+    manifests = list(
+        yaml.safe_load_all(
+            render_cronjobs(WORKFLOWS, image="moat:1", namespace="moat", config_map="cm", secret="sec")
+        )
+    )
+    assert len(manifests) == 1
+    cronjob = manifests[0]
+    assert cronjob["metadata"]["name"] == "moat-workflow-nightly"
+    assert cronjob["spec"]["schedule"] == "0 2 * * 1"
+    container = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
+    assert container["args"] == ["run-workflow", "--name", "nightly"]

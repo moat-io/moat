@@ -6,3 +6,4 @@ database.password: "root_password"
 database.host: "mysql"
 database.port: "3306"
 database.database: "moat"
+workflow.broker_url: redis://redis:6379/0
