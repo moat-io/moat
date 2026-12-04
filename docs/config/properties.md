@@ -323,6 +323,16 @@ When enabled, the worker runs the policy evaluator after a bundle refresh that
 generated a new bundle for `policy_evaluator.platform`, detected by a change in
 the current bundle's ETag.
 
+## `policy_evaluator.group_profiles`
+* Type: `boolean`
+* Default: `true`
+* Example: `"false"`
+
+When enabled, the policy evaluator groups users and tables that OPA cannot tell
+apart into profiles and evaluates one representative and one sample of each.
+Set it to `false` when the self-check fails, to evaluate every user against
+every table.
+
 ## `policy_evaluator.max_workers`
 * Type: `integer`
 * Default: `1`
@@ -352,8 +362,9 @@ The platform whose resources are evaluated by the policy evaluator.
 * Example: `alice,bob`
 
 Comma separated `user_name`s the policy evaluator always evaluates on their
-own instead of sharing the result of their attribute cohort. Use it for users
-whose access the policy decides by name rather than by attributes.
+own instead of sharing the result of their profile. Names that appear as
+strings in the policy, or that are not lowercase, are already evaluated on
+their own; use this for any other user whose access the policy decides by name.
 
 ## `trino_client.host`
 * Type: `string`

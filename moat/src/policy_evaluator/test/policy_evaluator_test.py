@@ -1,6 +1,8 @@
+import json
 from unittest import mock
 from unittest.mock import Mock
 
+import pytest
 import responses
 from database import Database
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
@@ -8,7 +10,19 @@ from repositories import PrincipalRepository, ResourceRepository
 from services.bundle import BundleService
 from services.bundle.src.bundler_config import BundlerConfig
 
-from ..src.policy_evaluator import PolicyEvaluator
+from ..src import policy_evaluator as policy_evaluator_module
+from ..src.policy_evaluator import (
+    PolicyEvaluator,
+    Profile,
+    SelfCheckError,
+    collect_literals,
+    fast_path_users,
+    group,
+    table_key,
+    user_key,
+)
+from ..src.policy_evaluator_config import PolicyEvaluatorConfig
+from . import mock_bundle
 
 OPA_BATCH_URL = "http://localhost:8181/v1/data/moat/trino/batch"
 
@@ -58,6 +72,8 @@ def _generate_bundle(database: Database, tmp_path) -> OpaBundleDbo:
     return opa_bundle
 
 
+# the fake OPA answers by position, which only lines up with the tables when nothing is grouped
+@mock.patch.object(PolicyEvaluatorConfig, "group_profiles", False)
 def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
     opa_bundle = _generate_bundle(database, tmp_path)
     principal_fq_names, tables = _seed_facts(database)
@@ -124,45 +140,177 @@ def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
     assert {r.resource_fq_name for r in soft_deleted} == set(tables[1:3])
 
 
-def _principal(attributes: list[str]) -> dict:
-    return {"attributes": attributes, "entitlements": [], "groups": []}
+def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(database: Database, tmp_path) -> None:
+    _generate_bundle(database, tmp_path)
+    principal_fq_names, tables = _seed_facts(database)
 
+    def allow_all(request):
+        resources = json.loads(request.body)["input"]["action"]["filterResources"]
+        return 200, {}, json.dumps({"result": list(range(len(resources)))})
 
-def test_evaluate_grants_by_cohort_with_special_users() -> None:
-    # alice and bob share a profile (attribute order differs), carol differs,
-    # dave shares it too but is special
-    principals = {
-        "alice": _principal(["Commercial::Sales", "Privacy::HR"]),
-        "bob": _principal(["Privacy::HR", "Commercial::Sales"]),
-        "carol": _principal(["Commercial::HR"]),
-        "dave": _principal(["Commercial::Sales", "Privacy::HR"]),
-        # in the bundle but no longer in the DB
-        "erin": _principal(["Commercial::HR"]),
+    with responses.RequestsMock() as rsps:
+        rsps.add_callback(responses.POST, OPA_BATCH_URL, callback=allow_all)
+        with mock.patch.object(policy_evaluator_module, "collect_literals", wraps=collect_literals) as literals:
+            PolicyEvaluator().evaluate()
+
+    # the bundle's rego was read, so its literals can split profiles
+    assert any("FilterTables" in text for text in literals.call_args.args[0])
+    assert {(r.principal_fq_name, r.resource_fq_name) for r in _active_results(database)} == {
+        (principal, table) for principal in principal_fq_names for table in tables
     }
-    fq_names = {name: f"fq.{name}" for name in ["alice", "bob", "carol", "dave"]}
-    tables = [ResourceDbo(fq_name=f"c.s.t{i}", object_type="table") for i in range(3)]
 
+
+def _principal(attributes: list[str], groups: list[str] | None = None) -> dict:
+    return {"attributes": attributes, "entitlements": [], "groups": groups or []}
+
+
+def _evaluator(rule, group_profiles: bool = True) -> PolicyEvaluator:
+    """An evaluator whose OPA is the python rule(user, (catalog, schema, table))."""
     evaluator = PolicyEvaluator()
-    evaluator.config.batch_size = 2
+    evaluator.config.batch_size = 3
     evaluator.config.max_workers = 4
-    evaluator.config.special_users = " dave ,unknown"
+    evaluator.config.special_users = ""
+    evaluator.config.group_profiles = group_profiles
     evaluator.opa_client = Mock()
-    # every user is allowed only the first table of each batch
-    evaluator.opa_client.filter_tables_batch.return_value = [0]
-
-    grants = evaluator._evaluate_grants(
-        principals=principals, fq_names=fq_names, tables=tables
-    )
-
-    called_users = [
-        call.kwargs["username"]
-        for call in evaluator.opa_client.filter_tables_batch.call_args_list
+    evaluator.opa_client.filter_tables_batch.side_effect = lambda username, tables, path: [
+        index for index, table in enumerate(tables) if rule(username, table)
     ]
-    # 3 cohorts (alice+bob, carol, dave) x 2 batches
-    assert sorted(called_users) == ["alice", "alice", "carol", "carol", "dave", "dave"]
-    assert sorted(grants) == sorted(
-        (f"fq.{name}", table)
-        for name in ["alice", "bob", "carol", "dave"]
-        for table in ["c.s.t0", "c.s.t2"]
+    return evaluator
+
+
+def _grants(evaluator: PolicyEvaluator, principals: dict, data_objects: dict, rego: str = "") -> set:
+    return set(
+        evaluator._evaluate_grants(
+            principals=principals,
+            data_objects=data_objects,
+            rego_texts=[rego],
+            fq_names={name: f"fq.{name}" for name in principals} | {"svc_admin": "fq.svc_admin"},
+            tables=sorted(data_objects),
+        )
     )
 
+
+def test_literals_and_fast_path_users() -> None:
+    rego = 'allowed_principals := {"svc_admin", "Ops"}\nallow if input.x == `Raw::Thing`\nallow if "Class::OPEN" in y'
+    assert collect_literals([rego]) == {"svc_admin", "ops", "raw::thing", "class::open"}
+    assert fast_path_users([rego]) == {"svc_admin", "Ops"}
+
+
+def test_user_key_groups_and_splits() -> None:
+    literals = {"auditor_x"}
+    alice = _principal(["Area::N", "Use::A"], ["g1", "g2"])
+    assert user_key("alice", alice, literals) == user_key("bob", alice, literals)
+    # list order ignored
+    reordered = _principal(["Use::A", "Area::N"], ["g2", "g1"])
+    assert user_key("alice", alice, literals) == user_key("bob", reordered, literals)
+    # split on a literal and on mixed case
+    assert user_key("auditor_x", alice, literals) != user_key("bob", alice, literals)
+    assert user_key("Carol", alice, literals) != user_key("bob", alice, literals)
+    # split on data
+    assert user_key("bob", _principal(["Area::S"]), literals) != user_key("bob", alice, literals)
+
+
+def test_table_key_groups_and_splits() -> None:
+    literals = {"ops.core.heartbeat", "audit_log"}
+    data_object = {"attributes": ["Area::N", "Class::OPEN"], "groups": []}
+    reordered = {"attributes": ["Class::OPEN", "Area::N"], "groups": []}
+    assert table_key("c.s.t1", data_object, literals) == table_key("c.s.t2", reordered, literals)
+    # full name literal, short name literal, mixed case
+    assert table_key("ops.core.heartbeat", data_object, literals) != table_key("ops.core.t2", data_object, literals)
+    assert table_key("c.s.audit_log", data_object, literals) != table_key("c.s.t2", data_object, literals)
+    assert table_key("c.s.Mixed", data_object, literals) != table_key("c.s.t2", data_object, literals)
+    # catalog and schema always split
+    assert table_key("c.s.t1", data_object, literals) != table_key("c.other.t1", data_object, literals)
+    assert table_key("c.s.t1", data_object, literals) != table_key("other.s.t1", data_object, literals)
+
+
+def test_group_picks_first_member_and_prefers_reordered_sample() -> None:
+    items = {"c": ["x", "y"], "a": ["x", "y"], "b": ["x", "y"], "d": ["y", "x"], "e": ["z"]}
+    profiles = group(items, lambda name, value: json.dumps(sorted(value)))
+    assert profiles == [Profile(members=["a", "b", "c", "d"], sample="d"), Profile(members=["e"])]
+    assert profiles[0].representative == "a"
+
+
+ROLES = {
+    "alice": _principal(["Area::N"], ["eng"]),
+    "bob": _principal(["Area::N"], ["eng"]),
+    "carol": _principal(["Area::S"], ["fin"]),
+    "dave": _principal(["Area::N"], ["eng"]),
+    "None": None,
+}
+OBJECTS = {f"c.s.t{i}": {"attributes": ["Area::N" if i % 2 else "Area::S"], "groups": []} for i in range(6)}
+
+
+def _by_area(user: str, table: tuple) -> bool:
+    return ROLES[user]["attributes"][0] in OBJECTS[".".join(table)]["attributes"]
+
+
+def test_grouped_grants_match_ungrouped_and_skip_none() -> None:
+    grouped = _evaluator(_by_area)
+    assert _grants(grouped, ROLES, OBJECTS) == _grants(_evaluator(_by_area, group_profiles=False), ROLES, OBJECTS)
+    called_users = {call.kwargs["username"] for call in grouped.opa_client.filter_tables_batch.call_args_list}
+    # representative + sample of the eng profile, and carol; None is dropped
+    assert called_users == {"alice", "bob", "carol"}
+
+
+def test_special_users_get_their_own_profile() -> None:
+    evaluator = _evaluator(_by_area)
+    evaluator.config.special_users = " dave ,unknown"
+    _grants(evaluator, ROLES, OBJECTS)
+    assert "dave" in {call.kwargs["username"] for call in evaluator.opa_client.filter_tables_batch.call_args_list}
+
+
+def test_fast_path_user_added_with_empty_profile() -> None:
+    evaluator = _evaluator(lambda user, table: user == "svc_admin")
+    grants = _grants(evaluator, ROLES, OBJECTS, rego='allowed_principals := {"svc_admin"}')
+    assert grants == {("fq.svc_admin", table) for table in OBJECTS}
+
+
+def test_principal_without_groups_list_fails() -> None:
+    with pytest.raises(ValueError, match="groups"):
+        _grants(_evaluator(_by_area), {"alice": {"attributes": []}}, OBJECTS)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        pytest.param(lambda user, table: user == "bob", id="user name"),
+        pytest.param(lambda user, table: table[2] == "t3", id="table name"),
+        pytest.param(lambda user, table: ROLES_ORDERED[user]["groups"][0] == "eng", id="list order"),
+    ],
+)
+def test_self_check_fails_when_rule_depends_on_what_grouping_ignores(rule) -> None:
+    with pytest.raises(SelfCheckError, match="Self-check failed"):
+        _grants(_evaluator(rule), ROLES_ORDERED, OBJECTS)
+
+
+# bob shares alice's profile with his groups reversed, so a first-group rule tells them apart
+ROLES_ORDERED = {
+    "alice": _principal(["Area::N"], ["eng", "ops"]),
+    "bob": _principal(["Area::N"], ["ops", "eng"]),
+}
+
+
+@pytest.mark.skipif(not mock_bundle.opa_installed(), reason="opa is not installed")
+def test_grouped_output_identical_to_ungrouped_on_real_opa(tmp_path) -> None:
+    data = mock_bundle.generate(
+        str(tmp_path),
+        unique_users=12,
+        shared_user_combinations=4,
+        shared_users=16,
+        unique_tables=10,
+        shared_table_combinations=6,
+        shared_tables=30,
+    )
+    with mock_bundle.run_opa(str(tmp_path)) as port:
+        outputs = []
+        for group_profiles in (False, True):
+            evaluator = PolicyEvaluator()
+            evaluator.opa_client.config.hostname = "127.0.0.1"
+            evaluator.opa_client.config.port = str(port)
+            evaluator.opa_client.config.timeout_seconds = "10"
+            evaluator.config.special_users = ""
+            evaluator.config.group_profiles = group_profiles
+            grants = _grants(evaluator, data["trino"]["principals"], data["trino"]["data_objects"], mock_bundle.POLICY)
+            outputs.append(json.dumps(sorted(grants)))
+    assert outputs[0] == outputs[1]
