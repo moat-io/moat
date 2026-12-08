@@ -1,0 +1,8 @@
+# policy evaluator performance run on its own database:
+#   python moat/src/_scripts/seed_db.py --performance /tmp/moat_perf
+config.base: moat/config/config.local.yaml
+database.database: perfdb
+bundle_generator.static_rego_file_path: /tmp/moat_perf/opa
+opa_client.port: "8282"
+opa_client.timeout_seconds: "60"
+policy_evaluator.max_workers: "8"

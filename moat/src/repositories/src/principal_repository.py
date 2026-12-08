@@ -12,7 +12,7 @@ from models import (
     PrincipalStagingDbo,
 )
 from sqlalchemy import and_, desc, or_, union_all
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import Query, selectinload
 from sqlalchemy.sql import func, text
 
 from .repository_base import RepositoryBase
@@ -52,7 +52,12 @@ class PrincipalRepository(RepositoryBase):
 
     @staticmethod
     def get_all_active(session) -> Tuple[int, list[PrincipalDbo]]:
-        query: Query = session.query(PrincipalDbo).filter(PrincipalDbo.active == True)
+        query: Query = (
+            session.query(PrincipalDbo)
+            .filter(PrincipalDbo.active == True)
+            # one query per batch rather than per principal; fq_name is unindexed
+            .options(selectinload(PrincipalDbo.attributes), selectinload(PrincipalDbo.groups))
+        )
         return query.count(), query.all()
 
     @staticmethod

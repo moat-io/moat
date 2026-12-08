@@ -1,0 +1,29 @@
+#!/bin/bash
+# Tear down and start a fresh local postgres (docker-compose.local.yaml, localhost:5433),
+# separate from the shared stack's containers.
+#   ./scripts/start_local.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if command -v podman-compose >/dev/null; then
+  COMPOSE="podman-compose"; ENGINE="podman"
+else
+  COMPOSE="docker compose"; ENGINE="docker"
+fi
+COMPOSE="$COMPOSE -p moat_local -f docker-compose.local.yaml"
+
+# -v drops the data too, so every start is empty
+$COMPOSE down -v
+$COMPOSE up -d
+
+container=$($ENGINE ps -q --filter "name=moat_local_postgres" | head -1)
+echo "Waiting for postgres..."
+for _ in $(seq 1 60); do
+  if $ENGINE exec "$container" pg_isready -U test_user -d testdb >/dev/null 2>&1; then
+    echo "postgres is ready on localhost:5433"
+    exit 0
+  fi
+  sleep 2
+done
+echo "postgres did not become ready" >&2
+exit 1

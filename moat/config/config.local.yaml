@@ -1,0 +1,9 @@
+config.base: moat/config/config.yaml
+
+# the postgres started by scripts/start_local.sh
+database.port: "5433"
+
+# the OPA started by scripts/evaluate_local.sh
+opa_client.port: "8282"
+opa_client.timeout_seconds: "30"
+policy_evaluator.max_workers: "4"

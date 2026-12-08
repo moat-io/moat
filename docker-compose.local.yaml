@@ -1,0 +1,17 @@
+# A throwaway postgres for scripts/start_local.sh, separate from the shared stack in
+# docker-compose.yaml. Port 5433 so both can run; no memory limit so the policy
+# evaluator's merge of millions of grants does not get the container killed.
+services:
+  postgres:
+    image: postgres:16.2
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=test_user
+      - POSTGRES_PASSWORD=test_password
+      - POSTGRES_DB=testdb
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U test_user -d testdb" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20

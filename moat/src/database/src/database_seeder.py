@@ -19,13 +19,13 @@ from .database_config import DatabaseConfig
 
 
 class DatabaseSeeder:
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, seed_data_path: str | None = None):
         self.db = db
+        self.seed_data_path: str = seed_data_path or DatabaseConfig.load().seed_data_path
 
-    @staticmethod
-    def _get_principals() -> list[PrincipalDbo]:
+    def _get_principals(self) -> list[PrincipalDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "principals.json")
+            os.path.join(self.seed_data_path, "principals.json")
         ) as json_file:
             mock_users: list[dict] = json.load(json_file)
             principals: list[PrincipalDbo] = []
@@ -42,6 +42,7 @@ class DatabaseSeeder:
                 principal_dbo.source_type = "seeder"
                 principal_dbo.source_uid = mock_user.get("username")
                 principal_dbo.entitlements = mock_user.get("entitlements")
+                principal_dbo.active = mock_user.get("active", True)
 
                 # apply attributes to principal
                 for k, v in mock_user.get("attributes").items():
@@ -58,10 +59,9 @@ class DatabaseSeeder:
                 principals.append(principal_dbo)
             return principals
 
-    @staticmethod
-    def _get_groups() -> list[PrincipalGroupDbo]:
+    def _get_groups(self) -> list[PrincipalGroupDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "principals.json")
+            os.path.join(self.seed_data_path, "principals.json")
         ) as json_file:
             mock_users: list[dict] = json.load(json_file)
             groups: list[PrincipalGroupDbo] = []
@@ -91,10 +91,9 @@ class DatabaseSeeder:
                 groups.append(principal_group_dbo)
             return groups
 
-    @staticmethod
-    def _get_resources() -> list[ResourceDbo]:
+    def _get_resources(self) -> list[ResourceDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "resources.json")
+            os.path.join(self.seed_data_path, "resources.json")
         ) as json_file:
             resources_data: list[dict] = json.load(json_file)
             resources: list[ResourceDbo] = []

@@ -1,6 +1,11 @@
 """
 A synthetic bundle for checking profile grouping against a real OPA.
 
+The data has the shape moat's bundle generator produces (principals with
+attributes, entitlements and groups; data objects with attributes only, so table
+groups are Group:: attributes), so the same data can be written straight to a
+bundle or seeded into the DB for the generator to build the bundle.
+
 The policy deliberately depends on names (svc_admin, auditor_x, ops.core.heartbeat),
 on a catalog and a schema, and on list order (a user's first Area), so grouping
 is only correct if the user and table keys handle all of them.
@@ -67,7 +72,7 @@ allow if {
 
 allow if {
 	some group in principal.groups
-	group in data_object.groups
+	sprintf("Group::%s", [group]) in data_object.attributes
 }
 
 allow if {
@@ -122,6 +127,7 @@ def generate(
         # two or three Areas so reordering them can change the first Area
         return ({
             "attributes": rng.sample(AREAS, rng.randint(2, 3)) + rng.sample(USES, rng.randint(1, 2)) + [rng.choice(TIERS)],
+            "entitlements": [],
             "groups": rng.sample(GROUPS, rng.randint(0, 2)),
         },)
 
@@ -130,7 +136,7 @@ def generate(
         attributes: list[str] = principal["attributes"]
         rest: list[str] = attributes[1:]
         rng.shuffle(rest)
-        return {"attributes": [attributes[0]] + rest, "groups": list(reversed(principal["groups"]))}
+        return {"attributes": [attributes[0]] + rest, "entitlements": [], "groups": list(reversed(principal["groups"]))}
 
     principals: dict = {"None": None}
     principals["auditor_x"] = make_user()[0]
@@ -149,11 +155,13 @@ def generate(
     def make_table() -> tuple:
         catalog: str = rng.choice(list(SCHEMAS))
         return (catalog, rng.choice(SCHEMAS[catalog]), {
-            "attributes": [rng.choice(AREAS), rng.choice(CLASSES)] + rng.sample(USES, rng.randint(0, 2)) + [rng.choice(TIERS)],
-            "groups": rng.sample(GROUPS, rng.randint(0, 1)),
+            "attributes": [rng.choice(AREAS), rng.choice(CLASSES)]
+            + rng.sample(USES, rng.randint(0, 2))
+            + [rng.choice(TIERS)]
+            + [f"Group::{group}" for group in rng.sample(GROUPS, rng.randint(0, 1))],
         })
 
-    data_objects: dict = {HEARTBEAT: {"attributes": ["Class::LEVEL-3"], "groups": []}}
+    data_objects: dict = {HEARTBEAT: {"attributes": ["Class::LEVEL-3"]}}
     table_number: int = 0
     seen_tables: set[str] = set()
     for catalog, schema, data_object in _distinct(unique_tables, make_table, seen_tables):
@@ -179,6 +187,67 @@ def write_bundle(out_dir: str, data: dict) -> None:
         f.write(POLICY)
     with open(os.path.join(out_dir, "data.json"), "w") as f:
         json.dump(data, f)
+
+
+def _attributes_by_key(attributes: list[str]) -> dict[str, str]:
+    by_key: dict[str, list[str]] = {}
+    for attribute in attributes:
+        key, value = attribute.split("::", 1)
+        by_key.setdefault(key, []).append(value)
+    # the seeder stores one row per key; the bundle generator splits comma separated values in order
+    return {key: ",".join(values) for key, values in by_key.items()}
+
+
+def write_seed(out_dir: str, data: dict) -> None:
+    """
+    Seed files for DatabaseSeeder (out_dir/principals.json, out_dir/resources.json) and the
+    policy as a static rego root (out_dir/opa/trino/policy.rego) for the bundle generator.
+    Fast-path users are seeded inactive, so the DB knows them but the bundle leaves them out.
+    """
+    principals: dict = data["trino"]["principals"]
+    seed_principals: list[dict] = [
+        {
+            "username": name,
+            "first_name": name,
+            "last_name": "Mock",
+            "email": f"{name}@mock.moat.io",
+            "groups": principal["groups"],
+            "entitlements": principal["entitlements"],
+            "attributes": _attributes_by_key(principal["attributes"]),
+        }
+        for name, principal in principals.items()
+        if principal is not None
+    ] + [
+        {
+            "username": "svc_admin",
+            "first_name": "svc_admin",
+            "last_name": "Mock",
+            "email": "svc_admin@mock.moat.io",
+            "groups": [],
+            "entitlements": [],
+            "attributes": {},
+            "active": False,
+        }
+    ]
+    seed_resources: list[dict] = [
+        {
+            "object_type": "table",
+            "platform": "trino",
+            "fq_name": fq_name,
+            "attributes": [
+                {"key": key, "value": value}
+                for key, value in (attribute.split("::", 1) for attribute in data_object["attributes"])
+            ],
+        }
+        for fq_name, data_object in data["trino"]["data_objects"].items()
+    ]
+    os.makedirs(os.path.join(out_dir, "opa", "trino"), exist_ok=True)
+    with open(os.path.join(out_dir, "principals.json"), "w") as f:
+        json.dump(seed_principals, f)
+    with open(os.path.join(out_dir, "resources.json"), "w") as f:
+        json.dump(seed_resources, f)
+    with open(os.path.join(out_dir, "opa", "trino", "policy.rego"), "w") as f:
+        f.write(POLICY)
 
 
 def opa_installed() -> bool:

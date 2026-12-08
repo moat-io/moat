@@ -11,7 +11,7 @@ from models import (
     ResourceStagingDbo,
 )
 from sqlalchemy import desc
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import Query, selectinload
 from sqlalchemy.sql import func, text
 
 from .repository_base import RepositoryBase
@@ -32,6 +32,8 @@ class ResourceRepository(RepositoryBase):
             session.query(ResourceDbo)
             .filter(ResourceDbo.platform == platform)
             .order_by(ResourceDbo.fq_name)
+            # one query per batch rather than per resource; fq_name is unindexed
+            .options(selectinload(ResourceDbo.attributes))
         )
         return query.count(), query.all()
 
