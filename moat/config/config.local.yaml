@@ -7,6 +7,8 @@ workflow.broker_url: redis://localhost:6380/0
 # the evaluator starts its own OPA on the evaluated bundle; batches of 500 tables need more than 0.1s
 opa_client.timeout_seconds: "30"
 policy_evaluator.max_workers: "4"
+# every OPA request and response is logged at INFO, hundreds of KB per evaluation
+logger.opa_client_level: "WARNING"
 
 # scripts/start_workflows.sh: refresh the bundle often, evaluate whenever it changes
 workflow.workflows:
