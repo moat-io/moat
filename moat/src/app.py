@@ -17,6 +17,7 @@ from views import (
     policies_bp,
     bundles_bp,
     acls_bp,
+    workflows_bp,
     root_bp,
 )
 from app_config import AppConfigModelBase
@@ -68,6 +69,7 @@ def create_app(database: Database | None = None) -> Flask:
     flask_app.register_blueprint(policies_bp)
     flask_app.register_blueprint(bundles_bp)
     flask_app.register_blueprint(acls_bp)
+    flask_app.register_blueprint(workflows_bp)
 
     # enable APIs
     flask_app.register_blueprint(bundle_api_bp)
