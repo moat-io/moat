@@ -1,7 +1,7 @@
 from flask import Blueprint, Response, g, make_response, render_template, url_for
 from flask_pydantic import validate
 
-from views.controllers import WorkflowsController
+from views.controllers import WorkflowsController, build_graph
 from views.models import BreadcrumbsVm, TableQueryVm
 
 from .shell import render_view
@@ -17,6 +17,7 @@ def index(query: TableQueryVm):
         return render_view(
             "partials/workflows/workflows-search.html",
             definitions=definitions,
+            graph=build_graph(definitions),
             query_state=query,
             breadcrumbs=BreadcrumbsVm(items=["Workflows"]),
         )

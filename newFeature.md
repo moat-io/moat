@@ -187,7 +187,7 @@ worker then ran (execution 6, `workflow_success`, success).
 - `evaluate-policy` from the CLI doesn't take the workflow lock, so it can run alongside a workflow
   evaluation and insert duplicate results.
 - The 8M-grant performance merge has not been seen to finish in reasonable time.
-- Admin → Workflows in the UI shows the configured workflows and the run history; it cannot start runs.
+- Admin → Workflows in the UI shows a graph of how workflows start each other (coloured by last run), the configured workflows and the run history; it cannot start runs.
 - A downstream execution doesn't record which upstream execution triggered it (no parent id column).
 - Only success chaining exists; nothing triggers on failure.
 - Kubernetes Jobs that chain into Celery need network access to the broker (Redis).

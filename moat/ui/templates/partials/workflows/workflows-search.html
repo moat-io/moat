@@ -6,6 +6,9 @@
             {% include "partials/common/breadcrumbs.html" %}
             <h1 class="text-xl font-semibold text-gray-900 sm:text-2xl dark:text-white">Workflows</h1>
         </div>
+        {% if graph.nodes %}
+        {% include "partials/workflows/workflow-graph.html" %}
+        {% endif %}
         <div class="mb-4 overflow-x-auto">
             <table class="min-w-full text-sm text-left text-gray-500 dark:text-gray-400">
                 <thead class="text-xs text-gray-500 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400">

@@ -31,6 +31,7 @@ class WorkflowsController:
             {
                 "name": name,
                 "trigger": WorkflowsController._describe_trigger(workflow["trigger"]),
+                "trigger_config": workflow["trigger"],
                 "steps": [step["action"] for step in workflow["steps"]],
                 "latest": latest.get(name),
             }
