@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     Table,
     and_,
+    delete,
     desc,
     false,
     insert,
@@ -173,7 +174,20 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
             .where(in_scope, results.c.active == false(), is_staged(results))
             .values(active=True, **bundle)
         ).rowcount
-        existing = results.alias("existing")
+        # drop staged grants that already have a row, so the insert below never reads the table
+        # it writes to (with stale stats that plans a scan of the growing table per inserted row)
+        connection.execute(
+            delete(staged).where(
+                select(1)
+                .select_from(results)
+                .where(
+                    in_scope,
+                    results.c.principal_fq_name == staged.c.principal_fq_name,
+                    results.c.resource_fq_name == staged.c.resource_fq_name,
+                )
+                .exists()
+            )
+        )
         counts.inserted = connection.execute(
             # SQLAlchemy reports -1 for an INSERT's rowcount unless asked to keep it
             insert(results)
@@ -188,16 +202,6 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
                     true(),
                     literal(opa_bundle.e_tag),
                     literal(opa_bundle.policy_hash),
-                ).where(
-                    ~select(1)
-                    .select_from(existing)
-                    .where(
-                        existing.c.platform == platform,
-                        existing.c.action == action,
-                        existing.c.principal_fq_name == staged.c.principal_fq_name,
-                        existing.c.resource_fq_name == staged.c.resource_fq_name,
-                    )
-                    .exists()
                 ),
             )
         ).rowcount
