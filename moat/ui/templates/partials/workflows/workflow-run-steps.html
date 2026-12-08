@@ -1,0 +1,26 @@
+{% from "partials/workflows/status-badge.html" import status_badge %}
+{% if steps %}
+<table class="min-w-full text-sm text-left text-gray-500 dark:text-gray-400">
+    <thead class="text-xs uppercase">
+    <tr>
+        {% for heading in ["Step", "Action", "Status", "Duration", "Result / error"] %}
+        <th class="py-1 pr-6 font-medium">{{ heading }}</th>
+        {% endfor %}
+    </tr>
+    </thead>
+    <tbody>
+    {% for row in steps %}
+    {% set step = row.step %}
+    <tr>
+        <td class="py-1 pr-6 font-mono">{{ step.step_index }}</td>
+        <td class="py-1 pr-6 font-mono text-gray-900 dark:text-white">{{ step.action }}</td>
+        <td class="py-1 pr-6">{{ status_badge(step.status) }}</td>
+        <td class="py-1 pr-6 font-mono">{% if row.duration_s is not none %}{{ "%.1f" | format(row.duration_s) }}s{% endif %}</td>
+        <td class="py-1 pr-6 break-all">{{ step.error or step.result or "" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<span class="text-sm text-gray-500 dark:text-gray-400">No steps recorded for this run.</span>
+{% endif %}

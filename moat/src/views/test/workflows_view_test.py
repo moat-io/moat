@@ -94,5 +94,13 @@ def test_table_links_a_run_to_the_run_and_bundle_that_triggered_it(
 
     page = flask_test_client.get("/workflows/table", headers={"HX-Request": "true"}).get_data(as_text=True)
     assert f"← #{refresh_id}" in page
-    assert "new bundle etag-1 (trino)" in page
-    assert "bundle etag-1: 37 grants" in page
+    # steps are not in the run list, only behind each run
+    assert "new bundle etag-1 (trino)" not in page
+    assert f"/workflows/runs/{refresh_id}/steps" in page
+
+    steps = flask_test_client.get(
+        f"/workflows/runs/{refresh_id}/steps", headers={"HX-Request": "true"}
+    ).get_data(as_text=True)
+    assert "refresh_bundle" in steps
+    assert "new bundle etag-1 (trino)" in steps
+    assert "bundle etag-1: 37 grants" not in steps

@@ -2,7 +2,13 @@
 {% from "partials/workflows/status-badge.html" import status_badge %}
 {% for row in executions %}
 {% set execution = row.execution %}
-<tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+{# clicking a run loads its steps once into the row below, then toggles that row #}
+<tr class="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
+    title="Show steps"
+    hx-get="{{ url_for('workflows.run_steps', execution_id=execution.id) }}"
+    hx-trigger="click once"
+    hx-target="#run-{{ execution.id }}-steps"
+    onclick="document.getElementById('run-{{ execution.id }}-steps-row').classList.toggle('hidden')">
     <td class="p-4 text-sm font-mono text-gray-500 dark:text-gray-400">{{ execution.id }}</td>
     <td class="p-4 text-base font-semibold text-gray-900 whitespace-nowrap dark:text-white">{{ execution.workflow_name }}</td>
     <td class="p-4 text-sm font-mono text-gray-500 dark:text-gray-400">
@@ -22,16 +28,13 @@
     <td class="p-4 text-sm font-mono text-gray-500 dark:text-gray-400">
         {% if row.duration_s is not none %}{{ "%.1f" | format(row.duration_s) }}s{% endif %}
     </td>
-    <td class="p-4 text-sm font-mono text-gray-500 dark:text-gray-400">
-        {% for step in row.steps %}
-        <div>{{ step.step_index }}. {{ step.action }} {{ status_badge(step.status) }}</div>
-        {% if step.result %}
-        <div class="pl-4 text-xs break-all">{{ step.result }}</div>
-        {% endif %}
-        {% endfor %}
-    </td>
     <td class="p-4 text-sm text-gray-500 dark:text-gray-400 max-w-md break-words">{{ execution.error or "" }}</td>
 </tr>
+<tr id="run-{{ execution.id }}-steps-row" class="hidden bg-gray-50 dark:bg-gray-900">
+    <td colspan="7" class="px-8 py-3" id="run-{{ execution.id }}-steps">
+        <span class="text-sm text-gray-500 dark:text-gray-400">Loading steps…</span>
+    </td>
+</tr>
 {% else %}
-{{ table_empty_state(8, 'workflows', None, query_state) }}
+{{ table_empty_state(7, 'workflows', None, query_state) }}
 {% endfor %}

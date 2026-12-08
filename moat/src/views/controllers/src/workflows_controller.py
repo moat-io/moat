@@ -59,23 +59,22 @@ class WorkflowsController:
             .limit(page_size)
         ).all()
 
-        steps_by_execution: dict[int, list[WorkflowStepExecutionDbo]] = {}
-        for step in session.scalars(
-            select(WorkflowStepExecutionDbo)
-            .where(WorkflowStepExecutionDbo.workflow_execution_id.in_([e.id for e in executions]))
-            .order_by(WorkflowStepExecutionDbo.step_index)
-        ):
-            steps_by_execution.setdefault(step.workflow_execution_id, []).append(step)
-
         return total_count, [
-            {
-                "execution": execution,
-                "steps": steps_by_execution.get(execution.id, []),
-                "duration_s": (
-                    (execution.completed_at - execution.started_at).total_seconds()
-                    if execution.completed_at and execution.started_at
-                    else None
-                ),
-            }
+            {"execution": execution, "duration_s": WorkflowsController._duration_s(execution)}
             for execution in executions
         ]
+
+    @staticmethod
+    def get_steps(session, execution_id: int) -> list[dict]:
+        steps = session.scalars(
+            select(WorkflowStepExecutionDbo)
+            .where(WorkflowStepExecutionDbo.workflow_execution_id == execution_id)
+            .order_by(WorkflowStepExecutionDbo.step_index)
+        ).all()
+        return [{"step": step, "duration_s": WorkflowsController._duration_s(step)} for step in steps]
+
+    @staticmethod
+    def _duration_s(run) -> float | None:
+        if run.completed_at and run.started_at:
+            return (run.completed_at - run.started_at).total_seconds()
+        return None

@@ -44,3 +44,12 @@ def workflows_table(query: TableQueryVm):
     response.headers.set("HX-Trigger-After-Swap", "initialiseFlowbite")
     response.headers.set("HX-Push-Url", query.view_url(url_for("workflows.index")))
     return response
+
+
+@bp.route("/runs/<int:execution_id>/steps", methods=["GET"])
+def run_steps(execution_id: int):
+    with g.database.Session.begin() as session:
+        return render_template(
+            "partials/workflows/workflow-run-steps.html",
+            steps=WorkflowsController.get_steps(session=session, execution_id=execution_id),
+        )
