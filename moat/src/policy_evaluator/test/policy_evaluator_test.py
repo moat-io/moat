@@ -3,6 +3,7 @@ from unittest import mock
 from unittest.mock import Mock
 
 import pytest
+import requests
 import responses
 from database import Database
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
@@ -338,3 +339,13 @@ def test_grouped_output_identical_to_ungrouped_on_real_opa(tmp_path) -> None:
             grants = _grants(evaluator, data["trino"]["principals"], data["trino"]["data_objects"], mock_bundle.POLICY)
             outputs.append(json.dumps(sorted(grants)))
     assert outputs[0] == outputs[1]
+
+
+@pytest.mark.skipif(not mock_bundle.opa_installed(), reason="opa is not installed")
+def test_private_opa_keeps_answering_past_a_pipe_buffer_of_logs(tmp_path) -> None:
+    # OPA logs every request; an unread stderr pipe used to fill after a few hundred and hang it
+    mock_bundle.generate(str(tmp_path), unique_users=2, shared_user_combinations=1, shared_users=2,
+                         unique_tables=2, shared_table_combinations=1, shared_tables=2)
+    with policy_evaluator_module.run_opa(str(tmp_path)) as port:
+        for _ in range(1000):
+            assert requests.post(f"http://127.0.0.1:{port}/v1/data", json={}, timeout=5).ok
