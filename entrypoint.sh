@@ -40,6 +40,13 @@ elif [ "$1" = "start-demo-server" ]; then
     seed_db
     start_server
 
+# workflows: celery worker runs them, celery beat starts cron/interval ones (workflow.scheduler: native)
+elif [ "$1" = "start-workflow-worker" ]; then
+    exec celery -A workflow.src.celery_app worker --loglevel=INFO
+
+elif [ "$1" = "start-workflow-scheduler" ]; then
+    exec celery -A workflow.src.celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+
 elif [ "$1" = "start-mock-server" ]; then
     python src/_scripts/mock_apis.py
 

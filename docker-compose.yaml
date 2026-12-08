@@ -208,3 +208,30 @@ services:
       - ./moat/config/:/app/moat/config
       - ./opa/:/opt/moat/opa
       - ./instance/moat_worker/bundles:/opt/moat/bundles
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+
+  moat_workflow_worker:
+    build: .
+    command: ["start-workflow-worker"]
+    environment:
+      CONFIG_FILE_PATH: config/config.docker.yaml
+    depends_on:
+      - redis
+      - moat
+    volumes:
+      - ./moat/config/:/app/moat/config
+      - ./opa/:/opt/moat/opa
+      - ./instance/moat_worker/bundles:/opt/moat/bundles
+
+  moat_workflow_scheduler:
+    build: .
+    command: ["start-workflow-scheduler"]
+    environment:
+      CONFIG_FILE_PATH: config/config.docker.yaml
+    depends_on:
+      - redis
+    volumes:
+      - ./moat/config/:/app/moat/config

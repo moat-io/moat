@@ -50,3 +50,11 @@ def test_refresh_bundle_failure_skips_evaluation(worker: Worker) -> None:
         worker._refresh_bundle()
 
     policy_evaluator.return_value.evaluate.assert_not_called()
+
+
+def test_bundle_change_enqueue_failure_does_not_stop_worker(worker: Worker) -> None:
+    with mock.patch.object(
+        worker.workflow_runner, "enqueue_triggered", side_effect=ConnectionError("no broker")
+    ) as enqueue_triggered:
+        worker._enqueue_bundle_change_workflows()
+    enqueue_triggered.assert_called_once_with(trigger_type="bundle_change")

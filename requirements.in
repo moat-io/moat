@@ -26,3 +26,4 @@ pytest-mysql==3.1.0
 flask-smorest==0.47.0
 fastmcp==3.2.4
 httpx==0.28.1
+celery[redis]==5.5.3
