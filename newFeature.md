@@ -56,13 +56,30 @@ Setting `workflow.workflows` replaces the defaults, so keep a `refresh_bundle` w
 | Action | Does |
 |---|---|
 | `ingest` | runs an ingestion (`args`: `connector_name`, `object_type`, `platform`, `deactivate_omitted`) |
-| `refresh_bundle` | builds a new bundle if data or policy changed (`args`: optional `platform`). A new bundle fires `bundle_change`; no change **skips** the rest of the workflow |
+| `refresh_bundle` | builds a new bundle if data or policy changed (`args`: optional `platform`). A new bundle fires `bundle_change`; no change records "bundle unchanged" |
 | `clean_up_bundles` | deletes bundles past retention |
 | `evaluate_policy` | runs the policy evaluator on a private OPA serving the current bundle |
 
 `args` are passed as keyword arguments. To add a new action, add one entry to `WorkflowRunner.actions`.
 An action can raise `SkipWorkflow` to end the run as `skipped`, or return a `StepResult` with a
-`result` line for the run history and an optional `event` that queues the workflows triggered by it.
+`result` line for the run history and an optional `event` that later steps can wait for and that
+queues the workflows triggered by it.
+
+### Conditional steps (`when`)
+
+A step with `when: <event>` runs only if an earlier step of the same run fired that event.
+Otherwise the step is recorded as `skipped` with the reason, the remaining steps don't run, and
+the run is `skipped`. Validation rejects a `when` that no earlier step can fire. Today the only
+event is `bundle_change`, fired by `refresh_bundle` when it built a new bundle:
+
+```yaml
+refresh_bundle:
+  trigger: {type: interval, interval_s: 30}
+  steps:
+    - action: refresh_bundle
+    - action: evaluate_policy
+      when: bundle_change
+```
 
 ### Behaviour
 
@@ -160,7 +177,8 @@ order by evaluate.id desc;
 ./scripts/start_workflows.sh      # second terminal: celery beat + worker on config.local.yaml
 ```
 
-`config.local.yaml` refreshes the bundle every 30s and evaluates on `bundle_change`. Add
+`config.local.yaml` refreshes the bundle every 30s and, in the same run, evaluates when the
+bundle changed (`when: bundle_change`). Add
 `--performance` to the last two for the 1,244 user / 12,245 table dataset. Other commands:
 
 ```bash

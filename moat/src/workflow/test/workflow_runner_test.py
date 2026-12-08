@@ -159,7 +159,7 @@ def test_step_events_trigger_workflows_even_if_a_later_step_fails(runner: Workfl
 
 
 @pytest.mark.parametrize("new_bundle", [True, False])
-def test_refresh_bundle_fires_bundle_change_or_skips(runner: WorkflowRunner, new_bundle: bool) -> None:
+def test_refresh_bundle_fires_bundle_change_only_for_a_new_bundle(runner: WorkflowRunner, new_bundle: bool) -> None:
     def refresh_bundle(**_):
         if new_bundle:
             with runner.database.Session.begin() as session:
@@ -171,8 +171,43 @@ def test_refresh_bundle_fires_bundle_change_or_skips(runner: WorkflowRunner, new
             assert outcome.event == "bundle_change"
             assert outcome.result == "new bundle etag-new (trino)"
         else:
-            with pytest.raises(SkipWorkflow):
-                runner._refresh_bundle(platform="trino")
+            assert runner._refresh_bundle(platform="trino") == StepResult(result="bundle unchanged")
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_when_step_runs_only_after_its_event(runner: WorkflowRunner, changed: bool) -> None:
+    refresh = mock.Mock(return_value=StepResult(result="x", event="bundle_change" if changed else None))
+    evaluate = mock.Mock(return_value=StepResult(result="evaluated"))
+    runner.actions.update({"refresh_bundle": refresh, "evaluate_policy": evaluate})
+    runner.workflows = {
+        "refresh": {
+            "trigger": {"type": "manual"},
+            "steps": [{"action": "refresh_bundle"}, {"action": "evaluate_policy", "when": "bundle_change"}],
+        }
+    }
+    runner.validate()
+    with mock.patch.object(runner, "enqueue"):
+        assert runner.run("refresh") is True
+
+    assert evaluate.called is changed
+    execution, steps = _execution(runner, _latest_execution_id(runner, "refresh"))
+    if changed:
+        assert (execution.status, steps) == ("success", [("refresh_bundle", "success"), ("evaluate_policy", "success")])
+    else:
+        assert (execution.status, steps) == ("skipped", [("refresh_bundle", "success"), ("evaluate_policy", "skipped")])
+        assert "no bundle_change" in execution.error
+
+
+def test_validate_rejects_when_no_earlier_step_fires_the_event(runner: WorkflowRunner) -> None:
+    runner.actions.update({"refresh_bundle": mock.Mock(), "evaluate_policy": mock.Mock()})
+    runner.workflows = {
+        "bad": {
+            "trigger": {"type": "manual"},
+            "steps": [{"action": "evaluate_policy", "when": "bundle_change"}, {"action": "refresh_bundle"}],
+        }
+    }
+    with pytest.raises(ValueError, match="no earlier step fires"):
+        runner.validate()
 
 
 def test_enqueue_folds_into_an_already_queued_run(runner: WorkflowRunner) -> None:

@@ -32,7 +32,10 @@ class WorkflowsController:
                 "name": name,
                 "trigger": WorkflowsController._describe_trigger(workflow["trigger"]),
                 "trigger_config": workflow["trigger"],
-                "steps": [step["action"] for step in workflow["steps"]],
+                "steps": [
+                    f"{step['action']} if {step['when']}" if step.get("when") else step["action"]
+                    for step in workflow["steps"]
+                ],
                 "latest": latest.get(name),
             }
             for name, workflow in workflows.items()

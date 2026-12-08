@@ -21,6 +21,8 @@ TRIGGER_TYPES: tuple[str, ...] = ("cron", "interval", "bundle_change", "manual",
 # shortcut: a queued row whose celery message was lost (e.g. redis restarted) blocks new runs of
 # its workflow until it is this old; add a reaper if that happens in practice
 QUEUED_EXPIRY: timedelta = timedelta(hours=6)
+# the events each action can fire, which a later step can name in its `when`
+ACTION_EVENTS: dict[str, str] = {"refresh_bundle": "bundle_change"}
 
 
 @dataclass
@@ -38,8 +40,10 @@ class SkipWorkflow(Exception):
 class WorkflowRunner:
     """
     Runs config-defined workflows. A workflow's trigger starts it, then its steps run
-    in order; the first failing or skipping step stops the run. Each execution and step
-    is recorded in workflow_executions / workflow_step_executions.
+    in order; the first failing or skipping step stops the run. A step with `when: <event>`
+    runs only if an earlier step of the run fired that event (refresh_bundle fires
+    bundle_change for a new bundle); otherwise it is skipped and so is the run. Each
+    execution and step is recorded in workflow_executions / workflow_step_executions.
 
     Only one run of a workflow happens at a time, and at most one more waits queued:
     triggers that arrive meanwhile are folded into the queued run, as every run reads
@@ -92,11 +96,19 @@ class WorkflowRunner:
                 )
             if not workflow.get("steps"):
                 raise ValueError(f"Workflow {name!r}: no steps defined")
+            earlier_events: set[str] = set()
             for step in workflow["steps"]:
                 if step.get("action") not in self.actions:
                     raise ValueError(
                         f"Workflow {name!r}: unknown action {step.get('action')!r}, expected one of {list(self.actions)}"
                     )
+                if step.get("when") and step["when"] not in earlier_events:
+                    raise ValueError(
+                        f"Workflow {name!r}: step {step['action']!r} waits for {step['when']!r}, "
+                        f"which no earlier step fires (events: {ACTION_EVENTS})"
+                    )
+                if step["action"] in ACTION_EVENTS:
+                    earlier_events.add(ACTION_EVENTS[step["action"]])
 
         # each workflow has one trigger, so following upstream links from every workflow finds any cycle
         upstream: dict[str, str] = {
@@ -230,6 +242,22 @@ class WorkflowRunner:
         events: list[str] = []
         for index, step in enumerate(self.workflows[name]["steps"]):
             outcome = None
+            condition: str | None = step.get("when")
+            if condition and condition not in events:
+                skipped = f"step {index} ({step['action']}): no {condition} in this run"
+                logger.info(f"Workflow {name} skipped at {skipped}")
+                self._add(
+                    WorkflowStepExecutionDbo(
+                        workflow_execution_id=execution_id,
+                        step_index=index,
+                        action=step["action"],
+                        status="skipped",
+                        error=skipped,
+                        started_at=datetime.now(timezone.utc),
+                        completed_at=datetime.now(timezone.utc),
+                    )
+                )
+                break
             step_id: int = self._add(
                 WorkflowStepExecutionDbo(
                     workflow_execution_id=execution_id,
@@ -288,7 +316,7 @@ class WorkflowRunner:
             return session.scalar(select(func.max(OpaBundleDbo.opa_bundle_id)))
 
     def _refresh_bundle(self, **kwargs) -> StepResult:
-        """Fires bundle_change when a new bundle was generated, otherwise skips the rest of the workflow."""
+        """Fires bundle_change when a new bundle was generated, for steps with `when: bundle_change`."""
         before: int = self._latest_bundle_id() or 0
         BundleService.refresh_bundle(database=self.database, event_logger=self.event_logger, **kwargs)
         with self.database.Session() as session:
@@ -296,7 +324,7 @@ class WorkflowRunner:
                 select(OpaBundleDbo).where(OpaBundleDbo.opa_bundle_id > before).order_by(OpaBundleDbo.opa_bundle_id)
             ).all()
             if not new_bundles:
-                raise SkipWorkflow("bundle unchanged")
+                return StepResult(result="bundle unchanged")
             built: str = ", ".join(f"{bundle.e_tag} ({bundle.platform})" for bundle in new_bundles)
         return StepResult(result=f"new bundle {built}", event="bundle_change")
 

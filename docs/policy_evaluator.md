@@ -124,19 +124,20 @@ The evaluator is suitable for scheduled execution, such as a Kubernetes
 
 ## Running on bundle change
 
-Add a workflow triggered by `bundle_change` (see [Workflows](../newFeature.md)).
-A `refresh_bundle` step fires `bundle_change` when it generated a new bundle, so
-the evaluation runs once per change. Only one evaluation runs at a time, and
-changes that arrive during it are folded into a single queued run:
+Add `evaluate_policy` as a step after `refresh_bundle` with `when: bundle_change`
+(see [Workflows](../newFeature.md)). The refresh fires `bundle_change` only when it
+generated a new bundle, so the evaluation runs once per change; otherwise the step
+and the run are recorded as skipped. Only one run of the workflow happens at a
+time, and triggers that arrive during it are folded into a single queued run:
 
 ```yaml
 workflow.workflows:
   refresh_bundle:
     trigger: {type: cron, cron: "* * * * *"}
-    steps: [{action: refresh_bundle}]
-  evaluate_policy:
-    trigger: {type: bundle_change}
-    steps: [{action: evaluate_policy}]
+    steps:
+      - action: refresh_bundle
+      - action: evaluate_policy
+        when: bundle_change
 ```
 
 ## Checking grouping against a mock bundle
