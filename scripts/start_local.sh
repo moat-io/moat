@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tear down and start a fresh local postgres (docker-compose.local.yaml, localhost:5433),
-# separate from the shared stack's containers.
+# Tear down and start a fresh local postgres (localhost:5433) and redis (localhost:6380) from
+# docker-compose.local.yaml, separate from the shared stack's containers.
 #   ./scripts/start_local.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ container=$($ENGINE ps -q --filter "name=moat_local_postgres" | head -1)
 echo "Waiting for postgres..."
 for _ in $(seq 1 60); do
   if $ENGINE exec "$container" pg_isready -U test_user -d testdb >/dev/null 2>&1; then
-    echo "postgres is ready on localhost:5433"
+    echo "postgres is ready on localhost:5433, redis on localhost:6380"
     exit 0
   fi
   sleep 2

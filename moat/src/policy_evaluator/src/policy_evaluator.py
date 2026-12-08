@@ -1,3 +1,4 @@
+import contextlib
 import json
 import re
 import tarfile
@@ -17,6 +18,7 @@ from repositories import (
 )
 from services.bundle import BundleService
 
+from .local_opa import run_opa
 from .policy_evaluator_config import PolicyEvaluatorConfig
 
 logger: Logger = get_logger("policy_evaluator")
@@ -182,13 +184,14 @@ class PolicyEvaluator:
             ]
             logger.info(f"Evaluating against bundle '{opa_bundle.e_tag}'")
 
-            grants: list[Tuple[str, str]] = self._evaluate_grants(
-                principals=platform_data["principals"],
-                data_objects=platform_data.get("data_objects") or {},
-                rego_texts=rego_texts,
-                fq_names=fq_names,
-                tables=tables,
-            )
+            with self._opa(opa_bundle.bundle_path):
+                grants: list[Tuple[str, str]] = self._evaluate_grants(
+                    principals=platform_data["principals"],
+                    data_objects=platform_data.get("data_objects") or {},
+                    rego_texts=rego_texts,
+                    fq_names=fq_names,
+                    tables=tables,
+                )
 
             started: float = time.monotonic()
             counts = PolicyEvaluatorResultRepository.merge_results(
@@ -205,6 +208,24 @@ class PolicyEvaluator:
             f"(inserted={counts.inserted}, reactivated={counts.reactivated}, "
             f"deactivated={counts.deactivated}) merged in {time.monotonic() - started:.1f}s"
         )
+
+    @contextlib.contextmanager
+    def _opa(self, bundle_path: str) -> Iterator[None]:
+        """
+        private: query a local OPA serving exactly this bundle, so the results match the bundle
+        recorded on them and the OPA serving Trino takes none of the load. shared: query opa_client.*
+        """
+        if self.config.opa == "shared":
+            yield
+            return
+        if self.config.opa != "private":
+            raise ValueError(f"policy_evaluator.opa must be 'private' or 'shared', not {self.config.opa!r}")
+        with run_opa(bundle_path) as port:
+            logger.info(f"Started a private OPA on port {port} for {bundle_path}")
+            self.opa_client.config.scheme = "http"
+            self.opa_client.config.hostname = "127.0.0.1"
+            self.opa_client.config.port = str(port)
+            yield
 
     def _load_bundle(self, session) -> Tuple[OpaBundleDbo, dict, list[str]]:
         """The current bundle, its data for the platform and its rego sources."""

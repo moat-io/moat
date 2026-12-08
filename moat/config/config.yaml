@@ -49,12 +49,13 @@ event_logger.http.extra_args: "eventType=MoatEvent"
 event_logger.http.flatten_payload: "true"
 event_logger.http.send_as_list: "true"
 
-worker.interval_s: "5"
-
 # workflows: a trigger starts the workflow, then steps run in order on a celery worker
-# actions: ingest, refresh_bundle, evaluate_policy
+# actions: ingest, refresh_bundle (fires bundle_change when a new bundle was generated, otherwise
+#          skips the rest of its workflow), clean_up_bundles, evaluate_policy
 # trigger types: cron (cron), interval (interval_s), bundle_change, manual (cli run-workflow --name <name> [--enqueue]),
 #                workflow_success (workflow): queued on celery when the named workflow succeeds, wherever it ran
+# one run of a workflow at a time; triggers arriving meanwhile become a single queued run
+# without workflow.workflows: refresh_bundle every minute and clean_up_bundles hourly
 # scheduler: native = celery beat starts cron/interval workflows (entrypoint start-workflow-scheduler)
 #            kubernetes = cli render-workflow-cronjobs --image <image> emits CronJobs for cron workflows
 workflow.scheduler: native

@@ -6,7 +6,6 @@ from events import EventLogger
 from ingestor import IngestionController
 from models import ObjectTypeEnum
 from policy_evaluator import PolicyEvaluator
-from worker import Worker
 from workflow import WorkflowRunner, render_cronjobs
 from workflow.src.workflow_config import WorkflowConfig
 
@@ -50,12 +49,6 @@ def ingest(
 def evaluate_policy():
     policy_evaluator: PolicyEvaluator = PolicyEvaluator()
     policy_evaluator.evaluate()
-
-
-@cli.command()
-def start_worker():
-    worker: Worker = Worker()
-    worker.start()
 
 
 @cli.command()

@@ -8,6 +8,7 @@ from database import Database
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
 from repositories import PrincipalRepository, ResourceRepository
 from services.bundle import BundleService
+from opa.bundle_generator.src.bundle_generator_config import BundleGeneratorConfig
 from services.bundle.src.bundler_config import BundlerConfig
 
 from ..src import policy_evaluator as policy_evaluator_module
@@ -74,6 +75,7 @@ def _generate_bundle(database: Database, tmp_path) -> OpaBundleDbo:
 
 # the fake OPA answers by position, which only lines up with the tables when nothing is grouped
 @mock.patch.object(PolicyEvaluatorConfig, "group_profiles", False)
+@mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
 def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
     opa_bundle = _generate_bundle(database, tmp_path)
     principal_fq_names, tables = _seed_facts(database)
@@ -140,6 +142,7 @@ def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
     assert {r.resource_fq_name for r in soft_deleted} == set(tables[1:3])
 
 
+@mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
 def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(database: Database, tmp_path) -> None:
     _generate_bundle(database, tmp_path)
     principal_fq_names, tables = _seed_facts(database)
@@ -158,6 +161,27 @@ def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(database: Databa
     assert {(r.principal_fq_name, r.resource_fq_name) for r in _active_results(database)} == {
         (principal, table) for principal in principal_fq_names for table in tables
     }
+
+
+@pytest.mark.skipif(not mock_bundle.opa_installed(), reason="opa is not installed")
+def test_private_opa_serves_the_evaluated_bundle(database: Database, tmp_path) -> None:
+    # the repo's policy, as the unittest rego has no batch rule
+    config = BundleGeneratorConfig().load()
+    config.static_rego_file_path = "opa"
+    with mock.patch.object(BundleGeneratorConfig, "load", return_value=config):
+        opa_bundle = _generate_bundle(database, tmp_path)
+    _seed_facts(database)
+    # earlier tests' unchanged rows would keep their own bundle's e_tag
+    with database.Session.begin() as session:
+        session.query(PolicyEvaluatorResultDbo).delete()
+
+    with mock.patch.object(policy_evaluator_module, "run_opa", wraps=policy_evaluator_module.run_opa) as run_opa:
+        PolicyEvaluator().evaluate()
+
+    run_opa.assert_called_once_with(opa_bundle.bundle_path)
+    results = _active_results(database)
+    assert results
+    assert {r.bundle_e_tag for r in results} == {opa_bundle.e_tag}
 
 
 def _principal(attributes: list[str], groups: list[str] | None = None) -> dict:

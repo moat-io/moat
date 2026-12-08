@@ -8,5 +8,6 @@ resources:
   - trino-policy-configmap.yaml
   - deployment.yaml
   - service.yaml
+  - redis.yaml
   - principal-ingestion-cronjob.yaml
   - resource-ingestion-cronjob.yaml

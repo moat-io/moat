@@ -1,27 +1,40 @@
-from datetime import datetime, timezone
-from typing import Callable
+import contextlib
+import zlib
+from datetime import datetime, timedelta, timezone
+from typing import Callable, Iterator
 
 from app_logger import Logger, get_logger
 from database import Database
 from events import EventLogger
 from ingestor import IngestionController
-from models import ObjectTypeEnum, WorkflowExecutionDbo, WorkflowStepExecutionDbo
+from models import ObjectTypeEnum, OpaBundleDbo, WorkflowExecutionDbo, WorkflowStepExecutionDbo
 from policy_evaluator import PolicyEvaluator
 from services.bundle import BundleService
-from sqlalchemy import update
+from sqlalchemy import func, select, text, update
 from .celery_app import RUN_TASK_NAME, celery_app, to_crontab
 from .workflow_config import WorkflowConfig
 
 logger: Logger = get_logger("workflow")
 
 TRIGGER_TYPES: tuple[str, ...] = ("cron", "interval", "bundle_change", "manual", "workflow_success")
+# shortcut: a queued row whose celery message was lost (e.g. redis restarted) blocks new runs of
+# its workflow until it is this old; add a reaper if that happens in practice
+QUEUED_EXPIRY: timedelta = timedelta(hours=6)
+
+
+class SkipWorkflow(Exception):
+    """Raised by an action when there is nothing to do: the run ends as skipped and starts no downstream workflows."""
 
 
 class WorkflowRunner:
     """
     Runs config-defined workflows. A workflow's trigger starts it, then its steps run
-    in order; the first failing step stops the run. Each execution and step is recorded
-    in workflow_executions / workflow_step_executions.
+    in order; the first failing or skipping step stops the run. Each execution and step
+    is recorded in workflow_executions / workflow_step_executions.
+
+    Only one run of a workflow happens at a time, and at most one more waits queued:
+    triggers that arrive meanwhile are folded into the queued run, as every run reads
+    the latest state anyway.
     """
 
     def __init__(self, database: Database, event_logger: EventLogger):
@@ -31,9 +44,8 @@ class WorkflowRunner:
             "ingest": lambda object_type, **kwargs: IngestionController().ingest(
                 object_type=ObjectTypeEnum(object_type), **kwargs
             ),
-            "refresh_bundle": lambda **kwargs: BundleService.refresh_bundle(
-                database=database, event_logger=event_logger, **kwargs
-            ),
+            "refresh_bundle": self._refresh_bundle,
+            "clean_up_bundles": self._clean_up_bundles,
             "evaluate_policy": lambda: PolicyEvaluator().evaluate(),
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
@@ -106,9 +118,46 @@ class WorkflowRunner:
         with self.database.Session.begin() as session:
             session.execute(update(dbo_class).where(dbo_class.id == dbo_id).values(**values))
 
+    def _queued_execution_id(self, name: str) -> int | None:
+        with self.database.Session() as session:
+            return session.scalar(
+                select(WorkflowExecutionDbo.id).where(
+                    WorkflowExecutionDbo.workflow_name == name,
+                    WorkflowExecutionDbo.status == "queued",
+                    WorkflowExecutionDbo.created_at > datetime.now(timezone.utc) - QUEUED_EXPIRY,
+                )
+            )
+
+    @contextlib.contextmanager
+    def _lock(self, name: str) -> Iterator[None]:
+        """
+        Waits until no other run of the workflow holds the lock. The lock belongs to a
+        database session, so a crashed celery worker or pod releases it with its connection.
+        """
+        with self.database.engine.connect() as connection:
+            if connection.dialect.name == "postgresql":
+                key: dict = {"key": zlib.crc32(f"workflow:{name}".encode())}
+                connection.execute(text("SELECT pg_advisory_lock(:key)"), key)
+                unlock = text("SELECT pg_advisory_unlock(:key)")
+            else:
+                key = {"key": f"moat_workflow:{name}"[:64]}
+                connection.execute(text("SELECT GET_LOCK(:key, -1)"), key)
+                unlock = text("SELECT RELEASE_LOCK(:key)")
+            # end the transaction so the connection does not sit idle in one for the whole run
+            connection.commit()
+            try:
+                yield
+            finally:
+                connection.execute(unlock, key)
+                connection.commit()
+
     def enqueue(self, name: str, trigger_type: str) -> int:
-        """Record a queued execution and hand it to a celery worker."""
+        """Record a queued execution and hand it to a celery worker, unless one is already queued."""
         self._check_name(name)
+        queued_id: int | None = self._queued_execution_id(name)
+        if queued_id is not None:
+            logger.info(f"Workflow {name} is already queued (execution {queued_id})")
+            return queued_id
         execution_id: int = self._add(
             WorkflowExecutionDbo(
                 workflow_name=name,
@@ -132,20 +181,43 @@ class WorkflowRunner:
                 self.enqueue(name=name, trigger_type=trigger_type)
 
     def run(self, name: str, trigger_type: str = "manual", execution_id: int | None = None) -> bool:
+        """Runs the workflow once the lock is free; False if a step failed."""
         self._check_name(name)
-        now: datetime = datetime.now(timezone.utc)
         if execution_id is None:
             # started directly (beat, CLI) rather than through enqueue()
+            queued_id: int | None = self._queued_execution_id(name)
+            if queued_id is not None:
+                logger.info(f"Workflow {name} is already queued (execution {queued_id}), not starting another")
+                return True
             execution_id = self._add(
-                WorkflowExecutionDbo(workflow_name=name, trigger_type=trigger_type, created_at=now)
+                WorkflowExecutionDbo(
+                    workflow_name=name,
+                    trigger_type=trigger_type,
+                    status="queued",
+                    created_at=datetime.now(timezone.utc),
+                )
             )
-        self._update(WorkflowExecutionDbo, execution_id, status="running", started_at=now)
+        with self._lock(name):
+            status, events = self._run_steps(name, execution_id)
+
+        # after the lock, so the next run can start while these are queued
+        if status == "success":
+            self._enqueue_downstream(name)
+        for event in events:
+            self._fire(event)
+        return status != "failure"
+
+    def _run_steps(self, name: str, execution_id: int) -> tuple[str, list[str]]:
+        """The run's status and the events its steps fired."""
+        self._update(WorkflowExecutionDbo, execution_id, status="running", started_at=datetime.now(timezone.utc))
 
         logger.info(f"Starting workflow {name} (execution {execution_id})")
         context: dict = {"workflow": name, "execution_id": execution_id}
         self.event_logger.log_event(asset="workflow", action="start", context=context)
 
         error: str | None = None
+        skipped: str | None = None
+        events: list[str] = []
         for index, step in enumerate(self.workflows[name]["steps"]):
             step_id: int = self._add(
                 WorkflowStepExecutionDbo(
@@ -158,7 +230,12 @@ class WorkflowRunner:
             )
             try:
                 logger.info(f"Workflow {name}: running step {index} ({step['action']})")
-                self.actions[step["action"]](**(step.get("args") or {}))
+                event: str | None = self.actions[step["action"]](**(step.get("args") or {}))
+                if event:
+                    events.append(event)
+            except SkipWorkflow as e:
+                skipped = f"step {index} ({step['action']}): {e}"[:4096]
+                logger.info(f"Workflow {name} skipped at {skipped}")
             except Exception as e:
                 error = f"step {index} ({step['action']}): {e}"[:4096]
                 logger.error(f"Workflow {name} failed at {error}")
@@ -166,26 +243,47 @@ class WorkflowRunner:
             self._update(
                 WorkflowStepExecutionDbo,
                 step_id,
-                status="failure" if error else "success",
-                error=error,
+                status="failure" if error else "skipped" if skipped else "success",
+                error=error or skipped,
                 completed_at=datetime.now(timezone.utc),
             )
-            if error:
+            if error or skipped:
                 break
 
-        status: str = "failure" if error else "success"
+        status: str = "failure" if error else "skipped" if skipped else "success"
         self._update(
             WorkflowExecutionDbo,
             execution_id,
             status=status,
-            error=error,
+            error=error or skipped,
             completed_at=datetime.now(timezone.utc),
         )
         logger.info(f"Workflow {name} finished with {status}")
-        self.event_logger.log_event(asset="workflow", action=status, log=error or "", context=context)
-        if error is None:
-            self._enqueue_downstream(name)
-        return error is None
+        self.event_logger.log_event(asset="workflow", action=status, log=error or skipped or "", context=context)
+        return status, events
+
+    def _fire(self, event: str) -> None:
+        """Queue the workflows triggered by an event, e.g. bundle_change from a refresh_bundle step."""
+        try:
+            self.enqueue_triggered(event)
+        except Exception as e:
+            logger.error(f"Error queueing {event} workflows: {e}")
+
+    def _latest_bundle_id(self) -> int | None:
+        with self.database.Session() as session:
+            return session.scalar(select(func.max(OpaBundleDbo.opa_bundle_id)))
+
+    def _refresh_bundle(self, **kwargs) -> str:
+        """Fires bundle_change when a new bundle was generated, otherwise skips the rest of the workflow."""
+        before: int | None = self._latest_bundle_id()
+        BundleService.refresh_bundle(database=self.database, event_logger=self.event_logger, **kwargs)
+        if self._latest_bundle_id() == before:
+            raise SkipWorkflow("bundle unchanged")
+        return "bundle_change"
+
+    def _clean_up_bundles(self) -> None:
+        with self.database.Session.begin() as session:
+            BundleService.clean_up_bundle_storage(session=session, event_logger=self.event_logger)
 
     def _enqueue_downstream(self, name: str) -> None:
         """Queue workflows triggered by this one succeeding, so a run in any process (e.g. a kubernetes Job) hands on to celery."""

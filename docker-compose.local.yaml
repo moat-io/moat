@@ -1,4 +1,4 @@
-# A throwaway postgres for scripts/start_local.sh, separate from the shared stack in
+# A throwaway postgres and redis for scripts/start_local.sh, separate from the shared stack in
 # docker-compose.yaml. Port 5433 so both can run; no memory limit so the policy
 # evaluator's merge of millions of grants does not get the container killed.
 services:
@@ -15,3 +15,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # celery broker for scripts/start_workflows.sh
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6380:6379"

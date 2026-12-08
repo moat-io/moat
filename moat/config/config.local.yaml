@@ -1,9 +1,24 @@
 config.base: moat/config/config.yaml
 
-# the postgres started by scripts/start_local.sh
+# the postgres and redis started by scripts/start_local.sh
 database.port: "5433"
+workflow.broker_url: redis://localhost:6380/0
 
-# the OPA started by scripts/evaluate_local.sh
-opa_client.port: "8282"
+# the evaluator starts its own OPA on the evaluated bundle; batches of 500 tables need more than 0.1s
 opa_client.timeout_seconds: "30"
 policy_evaluator.max_workers: "4"
+
+# scripts/start_workflows.sh: refresh the bundle often, evaluate whenever it changes
+workflow.workflows:
+  refresh_bundle:
+    trigger: {type: interval, interval_s: 30}
+    steps:
+      - action: refresh_bundle
+  evaluate_policy:
+    trigger: {type: bundle_change}
+    steps:
+      - action: evaluate_policy
+  clean_up_bundles:
+    trigger: {type: cron, cron: "0 * * * *"}
+    steps:
+      - action: clean_up_bundles

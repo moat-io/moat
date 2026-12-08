@@ -49,9 +49,10 @@ spec:
         - name: bundle-storage
           mountPath: /opt/moat/bundles
 
-      - name: worker
+      # runs workflows; shares bundle-storage with the API, which serves the bundles it builds
+      - name: workflow-worker
         image: ghcr.io/moat-io/moat:0.21.0
-        command: ["start-worker"]
+        command: ["start-workflow-worker"]
         envFrom:
         - secretRef:
             name: env-secret
@@ -67,6 +68,22 @@ spec:
           readOnly: true
         - name: bundle-storage
           mountPath: /opt/moat/bundles
+
+      # starts cron and interval workflows; celery beat must run once, so keep replicas at 1
+      # or move this container to its own single-replica deployment
+      - name: workflow-scheduler
+        image: ghcr.io/moat-io/moat:0.21.0
+        command: ["start-workflow-scheduler"]
+        envFrom:
+        - secretRef:
+            name: env-secret
+        env:
+        - name: CONFIG_FILE_PATH
+          value: "/opt/moat/config.yaml"
+        volumeMounts:
+        - name: moat-api-config
+          mountPath: /opt/moat
+          readOnly: true
 
       volumes:
       - name: moat-api-config

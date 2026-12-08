@@ -194,20 +194,6 @@ services:
       - ./opa/:/opt/moat/opa
       - ./instance/moat_worker/bundles:/opt/moat/bundles
 
-  moat_worker:
-    build: .
-    command: ["start-worker"]
-    environment:
-#      CONFIG_FILE_PATH: config/config.docker.yaml
-      CONFIG_FILE_PATH: config/config.docker.mysql.yaml
-    depends_on:
-#      postgres:
-      mysql:
-        condition: service_healthy
-    volumes:
-      - ./moat/config/:/app/moat/config
-      - ./opa/:/opt/moat/opa
-      - ./instance/moat_worker/bundles:/opt/moat/bundles
   redis:
     image: redis:7.4-alpine
     ports:

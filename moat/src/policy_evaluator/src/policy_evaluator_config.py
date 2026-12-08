@@ -11,7 +11,7 @@ class PolicyEvaluatorConfig(AppConfigModelBase):
     special_users: str = ""
     # number of concurrent OPA batch requests
     max_workers: int = 1
-    # run from the worker whenever a new bundle is generated for the platform
-    evaluate_on_bundle_change: bool = False
     # group users and tables OPA cannot tell apart and evaluate one of each; false evaluates every pair
     group_profiles: bool = True
+    # private: start a local OPA on the evaluated bundle (needs opa on the PATH); shared: use opa_client.*
+    opa: str = "private"

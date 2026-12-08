@@ -314,15 +314,6 @@ The timeout in seconds for OPA client requests.
 The number of resources sent to OPA's batch endpoint in a single request when
 evaluating policy.
 
-## `policy_evaluator.evaluate_on_bundle_change`
-* Type: `boolean`
-* Default: `false`
-* Example: `"true"`
-
-When enabled, the worker runs the policy evaluator after a bundle refresh that
-generated a new bundle for `policy_evaluator.platform`, detected by a change in
-the current bundle's ETag.
-
 ## `policy_evaluator.group_profiles`
 * Type: `boolean`
 * Default: `true`
@@ -332,6 +323,17 @@ When enabled, the policy evaluator groups users and tables that OPA cannot tell
 apart into profiles and evaluates one representative and one sample of each.
 Set it to `false` when the self-check fails, to evaluate every user against
 every table.
+
+## `policy_evaluator.opa`
+* Type: `enum`
+* Values: `private`, `shared`
+* Default: `private`
+* Example: `shared`
+
+`private` starts a local OPA (`opa` on the PATH) serving exactly the bundle
+being evaluated, and stops it before the results are written. The results then
+always match the bundle recorded on them, and the OPA serving Trino takes none
+of the load. `shared` queries the OPA configured by `opa_client.*`.
 
 ## `policy_evaluator.max_workers`
 * Type: `integer`
@@ -365,6 +367,32 @@ Comma separated `user_name`s the policy evaluator always evaluates on their
 own instead of sharing the result of their profile. Names that appear as
 strings in the policy, or that are not lowercase, are already evaluated on
 their own; use this for any other user whose access the policy decides by name.
+
+## `workflow.broker_url`
+* Type: `string`
+* Default: `redis://localhost:6379/0`
+* Example: `redis://moat-redis:6379/0`
+
+The Celery broker that queues workflow runs.
+
+## `workflow.scheduler`
+* Type: `enum`
+* Values: `native`, `kubernetes`
+* Default: `native`
+* Example: `kubernetes`
+
+`native` has Celery beat start `cron` and `interval` workflows.
+`kubernetes` leaves `cron` workflows to CronJobs printed by
+`cli render-workflow-cronjobs`.
+
+## `workflow.workflows`
+* Type: `map`
+* Default: `refresh_bundle` every minute and `clean_up_bundles` hourly
+* Example: see `moat/config/config.yaml`
+
+Workflows by name, each a `trigger` and a list of `steps`. Setting this
+replaces the defaults, so keep a `refresh_bundle` workflow when overriding it.
+See [Workflows](../../newFeature.md).
 
 ## `trino_client.host`
 * Type: `string`

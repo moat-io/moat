@@ -1,6 +1,6 @@
 # Deployment
 It is recommended to deploy `moat` in a containerised environment (e.g Kubernetes). A moat deployment consists of
-an api server, a worker and a number of `cronjobs`.
+an api server, a Celery workflow worker and scheduler, Redis and a number of `cronjobs`.
 
 # TODO
 * update k8s manifests
@@ -41,18 +41,22 @@ The api server runs under `uwsgi` it can be started with the following command
 ./entrypoint.sh start-server
 ```
 
-## Worker
-The worker should be deployed as a long-lived standalone process. It executes tasks asynchronously, such as regenerating bundles as required.
-In a kubernetes installation, it can be a second container in the same deployment as the API server, or a seperate deployment.
+## Workflows (Celery worker and beat)
+Background work runs as workflows (see [Workflows](../../newFeature.md)): a Celery worker runs them and
+Celery beat starts the scheduled ones. By default `refresh_bundle` runs every minute and `clean_up_bundles`
+hourly. Both need Redis (`workflow.broker_url`).
 
-The primary role of the worker is to generate new bundles when metadata changes. The bundles are served by the API container,
-so the worker and API containers need to share the same filesystem. In a kubernetes deployment, the worker and API containers
-should be in the same pod with a shared `emptyDir` volume.
+The worker builds the bundles that the API container serves, so they need the same filesystem. In a
+kubernetes deployment, run the worker in the same pod as the API with a shared `emptyDir` volume.
+Run exactly one beat instance, or scheduled workflows start twice.
 
-The worker entrypoint is a CLI command, similar to the ingestion processes. It is started with:
 ```bash
-./entrypoint.sh start-worker
+./entrypoint.sh start-workflow-worker
+./entrypoint.sh start-workflow-scheduler
 ```
+
+The worker runs the policy evaluator, which starts its own OPA, so the worker image needs `opa` (the moat
+image has it).
 
 ## Ingestion Cronjobs
 Data in moat is ingested and maintained by periodic ingestion jobs. These can be implemented in many ways however k8s `kind: CronJob`
@@ -83,9 +87,11 @@ The following Kubernetes manifest templates are provided in the `/kubernetes` di
 - **`deployment.yaml`**: Main application deployment with:
   - Init container that runs database migrations (`alembic upgrade head`)
   - Server container running the API server (`start-server`)
-  - Worker container for background processing (`start-worker`)
+  - Celery workflow worker (`start-workflow-worker`) and scheduler (`start-workflow-scheduler`) containers
   - Shared `bundle-storage` emptyDir volume mounted at `/opt/moat/bundles` for OPA bundle sharing
   - ConfigMap mounts for application config and Trino policy files
+
+- **`redis.yaml`**: Redis, the Celery broker for workflows. An example only; prefer a managed Redis.
 
 - **`service.yaml`**: ClusterIP Service exposing the API server on port 8000 within the cluster.
 

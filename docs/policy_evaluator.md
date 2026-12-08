@@ -31,7 +31,9 @@ For the configured `policy_evaluator.platform`, the evaluator:
    more than one member also contributes a sample, preferring a member whose
    lists are in a different order from the representative's. Users listed in
    `policy_evaluator.special_users` always get a profile of their own.
-4. Sends every representative and sample user to OPA with every
+4. Starts a private OPA serving exactly the current bundle
+   (`policy_evaluator.opa: private`, the default; `shared` uses `opa_client.*`
+   instead) and sends every representative and sample user to it with every
    representative and sample table, in batches of `policy_evaluator.batch_size`
    (default `500`), with up to `policy_evaluator.max_workers` (default `1`)
    requests in flight. It evaluates the `FilterTables` operation at
@@ -122,14 +124,20 @@ The evaluator is suitable for scheduled execution, such as a Kubernetes
 
 ## Running on bundle change
 
-Set `policy_evaluator.evaluate_on_bundle_change: "true"` to have the worker run
-the evaluator itself. After each bundle refresh the worker compares the ETag of
-the platform's current bundle with the one before the refresh, and evaluates
-when it changed (including the first bundle). A new bundle is only generated
-when principal, resource or policy data changed. The bundle's `policy_hash`
-is not used because it covers the policy files only, not the principal and
-resource data. The evaluation runs in
-the worker loop, so the next bundle refresh waits until it finishes.
+Add a workflow triggered by `bundle_change` (see [Workflows](../newFeature.md)).
+A `refresh_bundle` step fires `bundle_change` when it generated a new bundle, so
+the evaluation runs once per change. Only one evaluation runs at a time, and
+changes that arrive during it are folded into a single queued run:
+
+```yaml
+workflow.workflows:
+  refresh_bundle:
+    trigger: {type: cron, cron: "* * * * *"}
+    steps: [{action: refresh_bundle}]
+  evaluate_policy:
+    trigger: {type: bundle_change}
+    steps: [{action: evaluate_policy}]
+```
 
 ## Checking grouping against a mock bundle
 
@@ -153,4 +161,5 @@ instead of 15,232,780`, which is (338 + 69) × (460 + 366) evaluated pairs.
 See [Configuration Properties](config/properties.md) for
 `policy_evaluator.batch_size`, `policy_evaluator.platform`,
 `policy_evaluator.opa_batch_path`, `policy_evaluator.special_users`,
-`policy_evaluator.group_profiles` and `policy_evaluator.max_workers`.
+`policy_evaluator.group_profiles`, `policy_evaluator.opa` and
+`policy_evaluator.max_workers`.

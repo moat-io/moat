@@ -1,3 +1,4 @@
+import threading
 from typing import Any, Generator
 from unittest import mock
 
@@ -11,7 +12,7 @@ from ..src import workflow_runner as workflow_runner_module
 from ..src.celery_app import build_beat_schedule
 from ..src.kubernetes_cronjobs import render_cronjobs
 from ..src.workflow_config import WorkflowConfig
-from ..src.workflow_runner import WorkflowRunner
+from ..src.workflow_runner import SkipWorkflow, WorkflowRunner
 
 WORKFLOWS: dict = {
     "nightly": {
@@ -116,6 +117,83 @@ def test_downstream_enqueue_failure_keeps_upstream_success(runner: WorkflowRunne
     with mock.patch.object(runner, "enqueue", side_effect=ConnectionError("no broker")):
         assert runner.run("nightly") is True
     assert _execution(runner, _latest_execution_id(runner, "nightly"))[0].status == "success"
+
+
+def test_skip_stops_the_run_without_downstream(runner: WorkflowRunner) -> None:
+    runner.actions["a"].side_effect = SkipWorkflow("nothing to do")
+    with mock.patch.object(runner, "enqueue") as enqueue:
+        assert runner.run("nightly") is True
+    runner.actions["b"].assert_not_called()
+    enqueue.assert_not_called()
+
+    execution, steps = _execution(runner, _latest_execution_id(runner, "nightly"))
+    assert execution.status == "skipped"
+    assert "nothing to do" in execution.error
+    assert steps == [("a", "skipped")]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_step_events_trigger_workflows_even_if_a_later_step_fails(runner: WorkflowRunner, fails: bool) -> None:
+    runner.actions["a"].return_value = "bundle_change"
+    runner.actions["b"].side_effect = RuntimeError("boom") if fails else None
+    with mock.patch.object(runner, "enqueue") as enqueue:
+        runner.run("nightly")
+    assert mock.call(name="on_bundle", trigger_type="bundle_change") in enqueue.call_args_list
+
+
+@pytest.mark.parametrize("new_bundle", [True, False])
+def test_refresh_bundle_fires_bundle_change_or_skips(runner: WorkflowRunner, new_bundle: bool) -> None:
+    with (
+        mock.patch.object(workflow_runner_module.BundleService, "refresh_bundle"),
+        mock.patch.object(runner, "_latest_bundle_id", side_effect=[1, 2 if new_bundle else 1]),
+    ):
+        if new_bundle:
+            assert runner._refresh_bundle(platform="trino") == "bundle_change"
+        else:
+            with pytest.raises(SkipWorkflow):
+                runner._refresh_bundle(platform="trino")
+
+
+def test_enqueue_folds_into_an_already_queued_run(runner: WorkflowRunner) -> None:
+    with mock.patch.object(workflow_runner_module, "celery_app") as celery_app:
+        first = runner.enqueue("by_hand", trigger_type="manual")
+        second = runner.enqueue("by_hand", trigger_type="manual")
+        # a direct start (beat, cli) folds in too
+        assert runner.run("by_hand", trigger_type="cron") is True
+    assert first == second
+    celery_app.send_task.assert_called_once()
+    runner.actions["a"].assert_not_called()
+
+    # once it runs, the next trigger queues a new run
+    runner.run("by_hand", execution_id=first)
+    with mock.patch.object(workflow_runner_module, "celery_app"):
+        assert runner.enqueue("by_hand", trigger_type="manual") != first
+
+
+def test_runs_of_the_same_workflow_wait_for_each_other(runner: WorkflowRunner) -> None:
+    started, release = threading.Event(), threading.Event()
+    runner.actions["a"].side_effect = lambda **_: (started.set(), release.wait(10))
+    first_id, second_id = (
+        runner._add(
+            workflow_runner_module.WorkflowExecutionDbo(workflow_name="by_hand", trigger_type="manual", status="queued")
+        )
+        for _ in range(2)
+    )
+    first = threading.Thread(target=runner.run, args=("by_hand",), kwargs={"execution_id": first_id})
+    first.start()
+    assert started.wait(10)
+
+    second = threading.Thread(target=runner.run, args=("by_hand",), kwargs={"execution_id": second_id})
+    second.start()
+    second.join(1)
+    # still waiting for the lock, so not started
+    assert second.is_alive()
+    assert _execution(runner, second_id)[0].status == "queued"
+
+    release.set()
+    first.join(10)
+    second.join(10)
+    assert _execution(runner, second_id)[0].status == "success"
 
 
 def test_run_unknown_workflow_raises(runner: WorkflowRunner) -> None:

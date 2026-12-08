@@ -11,17 +11,12 @@ on a catalog and a schema, and on list order (a user's first Area), so grouping
 is only correct if the user and table keys handle all of them.
 """
 
-import contextlib
 import json
 import os
 import random
 import shutil
-import socket
-import subprocess
-import time
-from typing import Iterator
 
-import requests
+from policy_evaluator.src.local_opa import run_opa  # noqa: F401 (used by tests and scripts)
 
 AREAS: list[str] = [f"Area::{area}" for area in ["NORTH", "SOUTH", "EAST", "WEST", "CENTRAL", "COAST", "INLAND", "METRO", "RURAL", "OFFSHORE"]]
 USES: list[str] = [f"Use::{use}" for use in ["FORECAST", "AUDIT", "PRICING", "RISK", "OPS", "MARKETING", "BILLING", "RESEARCH"]]
@@ -252,28 +247,3 @@ def write_seed(out_dir: str, data: dict) -> None:
 
 def opa_installed() -> bool:
     return shutil.which("opa") is not None
-
-
-@contextlib.contextmanager
-def run_opa(bundle_dir: str) -> Iterator[int]:
-    """An OPA server serving bundle_dir on a free local port; yields the port."""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port: int = s.getsockname()[1]
-    process = subprocess.Popen(
-        ["opa", "run", "--server", "--addr", f"127.0.0.1:{port}", "--bundle", bundle_dir],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        for _ in range(100):
-            with contextlib.suppress(requests.RequestException):
-                if requests.get(f"http://127.0.0.1:{port}/health", timeout=1).ok:
-                    break
-            time.sleep(0.1)
-        else:
-            raise RuntimeError("OPA did not start")
-        yield port
-    finally:
-        process.terminate()
-        process.wait()

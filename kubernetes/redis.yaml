@@ -1,0 +1,33 @@
+# broker for moat's celery workflow worker; example only, use a managed redis in production
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moat-redis
+  namespace: moat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: moat-redis
+  template:
+    metadata:
+      labels:
+        app: moat-redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7.4-alpine
+        ports:
+        - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moat-redis
+  namespace: moat
+spec:
+  selector:
+    app: moat-redis
+  ports:
+  - port: 6379
+    targetPort: 6379
