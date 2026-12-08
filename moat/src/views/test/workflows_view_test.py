@@ -13,7 +13,14 @@ WORKFLOWS: dict = {
 }
 
 
-def _add_run(database: Database, name: str, status: str, error: str | None = None) -> int:
+def _add_run(
+    database: Database,
+    name: str,
+    status: str,
+    error: str | None = None,
+    triggered_by: int | None = None,
+    result: str | None = None,
+) -> int:
     started = datetime.now(timezone.utc)
     with database.Session.begin() as session:
         execution = WorkflowExecutionDbo(
@@ -21,6 +28,7 @@ def _add_run(database: Database, name: str, status: str, error: str | None = Non
             trigger_type="interval",
             status=status,
             error=error,
+            triggered_by_execution_id=triggered_by,
             created_at=started,
             started_at=started,
             completed_at=started + timedelta(seconds=2),
@@ -28,7 +36,9 @@ def _add_run(database: Database, name: str, status: str, error: str | None = Non
         session.add(execution)
         session.flush()
         session.add(
-            WorkflowStepExecutionDbo(workflow_execution_id=execution.id, step_index=0, action=name, status=status)
+            WorkflowStepExecutionDbo(
+                workflow_execution_id=execution.id, step_index=0, action=name, status=status, result=result
+            )
         )
         return execution.id
 
@@ -68,3 +78,21 @@ def test_table_shows_runs_newest_first_and_filters(
     ).get_data(as_text=True)
     assert "boom" in filtered
     assert ">refresh_bundle<" not in filtered
+
+
+def test_table_links_a_run_to_the_run_and_bundle_that_triggered_it(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    refresh_id = _add_run(database_empty, "refresh_bundle", "success", result="new bundle etag-1 (trino)")
+    _add_run(
+        database_empty,
+        "evaluate_policy",
+        "success",
+        triggered_by=refresh_id,
+        result="bundle etag-1: 37 grants (inserted=37, reactivated=0, deactivated=0)",
+    )
+
+    page = flask_test_client.get("/workflows/table", headers={"HX-Request": "true"}).get_data(as_text=True)
+    assert f"← #{refresh_id}" in page
+    assert "new bundle etag-1 (trino)" in page
+    assert "bundle etag-1: 37 grants" in page

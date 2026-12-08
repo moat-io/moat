@@ -161,7 +161,8 @@ class PolicyEvaluator:
             return None
         return parts[0], parts[1], parts[2]
 
-    def evaluate(self) -> None:
+    def evaluate(self) -> str:
+        """Evaluates and merges the results; returns a summary naming the evaluated bundle."""
         logger.info(
             f"Starting policy evaluation for platform '{self.config.platform}' "
             f"with batch size {self.config.batch_size}"
@@ -201,13 +202,15 @@ class PolicyEvaluator:
                 grants=grants,
                 opa_bundle=opa_bundle,
             )
+            # before the commit expires opa_bundle
+            summary: str = (
+                f"bundle {opa_bundle.e_tag}: {len(grants)} grants "
+                f"(inserted={counts.inserted}, reactivated={counts.reactivated}, deactivated={counts.deactivated})"
+            )
             session.commit()
 
-        logger.info(
-            f"Policy evaluation complete: {len(grants)} grants "
-            f"(inserted={counts.inserted}, reactivated={counts.reactivated}, "
-            f"deactivated={counts.deactivated}) merged in {time.monotonic() - started:.1f}s"
-        )
+        logger.info(f"Policy evaluation complete for {summary}, merged in {time.monotonic() - started:.1f}s")
+        return summary
 
     @contextlib.contextmanager
     def _opa(self, bundle_path: str) -> Iterator[None]:

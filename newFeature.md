@@ -61,8 +61,8 @@ Setting `workflow.workflows` replaces the defaults, so keep a `refresh_bundle` w
 | `evaluate_policy` | runs the policy evaluator on a private OPA serving the current bundle |
 
 `args` are passed as keyword arguments. To add a new action, add one entry to `WorkflowRunner.actions`.
-An action can raise `SkipWorkflow` to end the run as `skipped`, or return an event name to queue the
-workflows triggered by it.
+An action can raise `SkipWorkflow` to end the run as `skipped`, or return a `StepResult` with a
+`result` line for the run history and an optional `event` that queues the workflows triggered by it.
 
 ### Behaviour
 
@@ -107,13 +107,32 @@ Migration `02e24949c606` adds:
 - `workflow_step_executions`: `workflow_execution_id`, `step_index`, `action`, `status`, `error`,
   `started_at`, `completed_at`
 
+Migration `9d915981ae40` adds lineage:
+
+- `workflow_executions.triggered_by_execution_id`: the run whose success or event queued this one
+  (shown as `← #42` on the Workflows page). When triggers are folded together, the first one is kept.
+- `workflow_step_executions.result`: what the step did. `refresh_bundle` records
+  `new bundle <etag> (<platform>)` and `evaluate_policy` records `bundle <etag>: N grants (inserted, ...)`.
+  The evaluation names the bundle it actually used, which matters when several changes were folded into one run.
+
 If the broker is unreachable when a run is queued, the execution is marked `failure` rather than
 staying `queued`.
 
 ```sql
-select e.id, e.workflow_name, e.trigger_type, e.status, s.step_index, s.action, s.status, s.error
+select e.id, e.workflow_name, e.trigger_type, e.triggered_by_execution_id, e.status, e.started_at,
+       s.step_index, s.action, s.status, s.result, s.error
 from workflow_executions e left join workflow_step_executions s on s.workflow_execution_id = e.id
 order by e.id desc, s.step_index;
+
+-- which bundle change triggered which evaluation
+select refresh.id as refresh_run, refresh.started_at as changed_at, refresh_step.result as built,
+       evaluate.id as evaluate_run, evaluate.status, evaluate_step.result as evaluated
+from workflow_executions evaluate
+join workflow_step_executions evaluate_step on evaluate_step.workflow_execution_id = evaluate.id
+join workflow_executions refresh on refresh.id = evaluate.triggered_by_execution_id
+join workflow_step_executions refresh_step on refresh_step.workflow_execution_id = refresh.id
+where evaluate_step.action = 'evaluate_policy' and refresh_step.action = 'refresh_bundle'
+order by evaluate.id desc;
 ```
 
 ## What changed
@@ -188,7 +207,6 @@ worker then ran (execution 6, `workflow_success`, success).
   evaluation and insert duplicate results.
 - The 8M-grant performance merge has not been seen to finish in reasonable time.
 - Admin → Workflows in the UI shows a graph of how workflows start each other (coloured by last run), the configured workflows and the run history; it cannot start runs.
-- A downstream execution doesn't record which upstream execution triggered it (no parent id column).
 - Only success chaining exists; nothing triggers on failure.
 - Kubernetes Jobs that chain into Celery need network access to the broker (Redis).
 - Run only one Celery beat instance, or scheduled runs fire twice.

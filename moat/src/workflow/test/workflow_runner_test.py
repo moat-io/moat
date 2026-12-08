@@ -12,7 +12,7 @@ from ..src import workflow_runner as workflow_runner_module
 from ..src.celery_app import build_beat_schedule
 from ..src.kubernetes_cronjobs import render_cronjobs
 from ..src.workflow_config import WorkflowConfig
-from ..src.workflow_runner import SkipWorkflow, WorkflowRunner
+from ..src.workflow_runner import SkipWorkflow, StepResult, WorkflowRunner
 
 WORKFLOWS: dict = {
     "nightly": {
@@ -89,6 +89,15 @@ def test_enqueue_records_queued_execution_and_runs_it(runner: WorkflowRunner) ->
     assert _execution(runner, execution_id)[0].status == "success"
 
 
+def test_enqueue_records_the_triggering_run(runner: WorkflowRunner) -> None:
+    upstream_id = runner._add(
+        workflow_runner_module.WorkflowExecutionDbo(workflow_name="nightly", trigger_type="cron", status="success")
+    )
+    with mock.patch.object(workflow_runner_module, "celery_app"):
+        execution_id = runner.enqueue("on_bundle", trigger_type="bundle_change", triggered_by=upstream_id)
+    assert _execution(runner, execution_id)[0].triggered_by_execution_id == upstream_id
+
+
 def test_enqueue_marks_failure_when_broker_is_down(runner: WorkflowRunner) -> None:
     with mock.patch.object(workflow_runner_module, "celery_app") as celery_app:
         celery_app.send_task.side_effect = ConnectionError("no broker")
@@ -100,7 +109,7 @@ def test_enqueue_marks_failure_when_broker_is_down(runner: WorkflowRunner) -> No
 def test_enqueue_triggered_only_matching_workflows(runner: WorkflowRunner) -> None:
     with mock.patch.object(runner, "enqueue") as enqueue:
         runner.enqueue_triggered("bundle_change")
-    enqueue.assert_called_once_with(name="on_bundle", trigger_type="bundle_change")
+    enqueue.assert_called_once_with(name="on_bundle", trigger_type="bundle_change", triggered_by=None)
 
 
 @pytest.mark.parametrize("fails, expected_enqueues", [(False, 1), (True, 0)])
@@ -110,7 +119,9 @@ def test_success_enqueues_downstream(runner: WorkflowRunner, fails: bool, expect
         runner.run("nightly")
     assert enqueue.call_count == expected_enqueues
     if expected_enqueues:
-        enqueue.assert_called_once_with(name="after_nightly", trigger_type="workflow_success")
+        enqueue.assert_called_once_with(
+            name="after_nightly", trigger_type="workflow_success", triggered_by=_latest_execution_id(runner, "nightly")
+        )
 
 
 def test_downstream_enqueue_failure_keeps_upstream_success(runner: WorkflowRunner) -> None:
@@ -134,21 +145,31 @@ def test_skip_stops_the_run_without_downstream(runner: WorkflowRunner) -> None:
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_step_events_trigger_workflows_even_if_a_later_step_fails(runner: WorkflowRunner, fails: bool) -> None:
-    runner.actions["a"].return_value = "bundle_change"
+    runner.actions["a"].return_value = StepResult(result="new bundle abc (trino)", event="bundle_change")
     runner.actions["b"].side_effect = RuntimeError("boom") if fails else None
     with mock.patch.object(runner, "enqueue") as enqueue:
         runner.run("nightly")
-    assert mock.call(name="on_bundle", trigger_type="bundle_change") in enqueue.call_args_list
+    upstream_id = _latest_execution_id(runner, "nightly")
+    assert mock.call(name="on_bundle", trigger_type="bundle_change", triggered_by=upstream_id) in enqueue.call_args_list
+    with runner.database.Session() as session:
+        step = session.scalars(
+            select(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id == upstream_id)
+        ).first()
+        assert step.result == "new bundle abc (trino)"
 
 
 @pytest.mark.parametrize("new_bundle", [True, False])
 def test_refresh_bundle_fires_bundle_change_or_skips(runner: WorkflowRunner, new_bundle: bool) -> None:
-    with (
-        mock.patch.object(workflow_runner_module.BundleService, "refresh_bundle"),
-        mock.patch.object(runner, "_latest_bundle_id", side_effect=[1, 2 if new_bundle else 1]),
-    ):
+    def refresh_bundle(**_):
         if new_bundle:
-            assert runner._refresh_bundle(platform="trino") == "bundle_change"
+            with runner.database.Session.begin() as session:
+                session.add(workflow_runner_module.OpaBundleDbo(platform="trino", e_tag="etag-new"))
+
+    with mock.patch.object(workflow_runner_module.BundleService, "refresh_bundle", side_effect=refresh_bundle):
+        if new_bundle:
+            outcome = runner._refresh_bundle(platform="trino")
+            assert outcome.event == "bundle_change"
+            assert outcome.result == "new bundle etag-new (trino)"
         else:
             with pytest.raises(SkipWorkflow):
                 runner._refresh_bundle(platform="trino")
