@@ -6,6 +6,8 @@ class WorkflowConfig(AppConfigModelBase):
     # native: celery beat starts cron/interval workflows; kubernetes: render-cronjobs emits CronJobs that start them
     scheduler: str = "native"
     broker_url: str = "redis://localhost:6379/0"
+    # finished runs older than this are deleted by the clean_up_workflow_history action
+    history_retention_days: int = 30
     # {name: {trigger: {type, ...}, steps: [{action, args}]}}, see config.yaml. Setting
     # workflow.workflows replaces these, so keep a refresh_bundle workflow when overriding
     workflows: dict = {
@@ -16,5 +18,9 @@ class WorkflowConfig(AppConfigModelBase):
         "clean_up_bundles": {
             "trigger": {"type": "cron", "cron": "0 * * * *"},
             "steps": [{"action": "clean_up_bundles"}],
+        },
+        "clean_up_workflow_history": {
+            "trigger": {"type": "cron", "cron": "30 3 * * *"},
+            "steps": [{"action": "clean_up_workflow_history"}],
         },
     }

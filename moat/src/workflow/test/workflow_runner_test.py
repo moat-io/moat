@@ -1,4 +1,5 @@
 import threading
+from datetime import datetime, timedelta, timezone
 from typing import Any, Generator
 from unittest import mock
 
@@ -208,6 +209,39 @@ def test_validate_rejects_when_no_earlier_step_fires_the_event(runner: WorkflowR
     }
     with pytest.raises(ValueError, match="no earlier step fires"):
         runner.validate()
+
+
+def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: WorkflowRunner) -> None:
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(days=31)
+    dbo = workflow_runner_module.WorkflowExecutionDbo
+
+    def add(status: str, when: datetime, triggered_by: int | None = None) -> int:
+        execution_id = runner._add(
+            dbo(workflow_name="nightly", trigger_type="cron", status=status, created_at=when,
+                completed_at=when if status not in ("queued", "running") else None,
+                triggered_by_execution_id=triggered_by)
+        )
+        runner._add(WorkflowStepExecutionDbo(workflow_execution_id=execution_id, step_index=0, action="a", status=status))
+        return execution_id
+
+    old_done = add("success", old)
+    old_running = add("running", old)
+    recent = add("success", now, triggered_by=old_done)
+    runner.config.history_retention_days = 30
+
+    outcome = runner._clean_up_workflow_history()
+
+    with runner.database.Session() as session:
+        remaining = set(session.scalars(select(dbo.id).where(dbo.id.in_([old_done, old_running, recent]))))
+        old_steps = session.scalars(
+            select(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id == old_done)
+        ).all()
+        recent_trigger = session.get(dbo, recent).triggered_by_execution_id
+    assert remaining == {old_running, recent}
+    assert old_steps == []
+    assert recent_trigger is None
+    assert outcome.result.endswith("runs older than 30 days")
 
 
 def test_enqueue_folds_into_an_already_queued_run(runner: WorkflowRunner) -> None:

@@ -375,6 +375,15 @@ their own; use this for any other user whose access the policy decides by name.
 
 The Celery broker that queues workflow runs.
 
+## `workflow.history_retention_days`
+* Type: `integer`
+* Default: `30`
+* Example: `"90"`
+
+How long workflow run history is kept. The `clean_up_workflow_history` action
+(run daily by default) deletes finished runs older than this, with their steps.
+Queued and running runs are never deleted.
+
 ## `workflow.scheduler`
 * Type: `enum`
 * Values: `native`, `kubernetes`
@@ -387,7 +396,7 @@ The Celery broker that queues workflow runs.
 
 ## `workflow.workflows`
 * Type: `map`
-* Default: `refresh_bundle` every minute and `clean_up_bundles` hourly
+* Default: `refresh_bundle` every minute, `clean_up_bundles` hourly and `clean_up_workflow_history` daily
 * Example: see `moat/config/config.yaml`
 
 Workflows by name, each a `trigger` and a list of `steps`. Setting this

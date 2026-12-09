@@ -11,7 +11,7 @@ from ingestor import IngestionController
 from models import ObjectTypeEnum, OpaBundleDbo, WorkflowExecutionDbo, WorkflowStepExecutionDbo
 from policy_evaluator import PolicyEvaluator
 from services.bundle import BundleService
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from .celery_app import RUN_TASK_NAME, celery_app, to_crontab
 from .workflow_config import WorkflowConfig
 
@@ -59,6 +59,7 @@ class WorkflowRunner:
             ),
             "refresh_bundle": self._refresh_bundle,
             "clean_up_bundles": self._clean_up_bundles,
+            "clean_up_workflow_history": self._clean_up_workflow_history,
             "evaluate_policy": lambda: StepResult(result=PolicyEvaluator().evaluate()),
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
@@ -331,6 +332,34 @@ class WorkflowRunner:
     def _clean_up_bundles(self) -> None:
         with self.database.Session.begin() as session:
             BundleService.clean_up_bundle_storage(session=session, event_logger=self.event_logger)
+
+    def _clean_up_workflow_history(self) -> StepResult:
+        """Deletes finished runs, and their steps, older than workflow.history_retention_days."""
+        days: int = int(self.config.history_retention_days)
+        cutoff: datetime = datetime.now(timezone.utc) - timedelta(days=days)
+        executions = WorkflowExecutionDbo
+        with self.database.Session.begin() as session:
+            # ids first, as MySQL cannot change a table in a statement that also selects from it
+            ids: list[int] = session.scalars(
+                select(executions.id).where(
+                    executions.status.not_in(("queued", "running")),
+                    func.coalesce(executions.completed_at, executions.created_at) < cutoff,
+                )
+            ).all()
+            for start in range(0, len(ids), 1000):
+                batch: list[int] = ids[start : start + 1000]
+                # newer runs keep their row but lose the link to a deleted trigger run
+                session.execute(
+                    update(executions)
+                    .where(executions.triggered_by_execution_id.in_(batch))
+                    .values(triggered_by_execution_id=None)
+                )
+                session.execute(
+                    delete(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id.in_(batch))
+                )
+                session.execute(delete(executions).where(executions.id.in_(batch)))
+        logger.info(f"Deleted {len(ids)} workflow runs older than {days} days")
+        return StepResult(result=f"deleted {len(ids)} runs older than {days} days")
 
     def _enqueue_downstream(self, name: str, execution_id: int) -> None:
         """Queue workflows triggered by this one succeeding, so a run in any process (e.g. a kubernetes Job) hands on to celery."""

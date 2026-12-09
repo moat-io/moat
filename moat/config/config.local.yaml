@@ -23,3 +23,7 @@ workflow.workflows:
     trigger: {type: cron, cron: "0 * * * *"}
     steps:
       - action: clean_up_bundles
+  clean_up_workflow_history:
+    trigger: {type: cron, cron: "30 3 * * *"}
+    steps:
+      - action: clean_up_workflow_history
