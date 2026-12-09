@@ -58,7 +58,7 @@ Setting `workflow.workflows` replaces the defaults, so keep a `refresh_bundle` w
 | `ingest` | runs an ingestion (`args`: `connector_name`, `object_type`, `platform`, `deactivate_omitted`) |
 | `refresh_bundle` | builds a new bundle if data or policy changed (`args`: optional `platform`). A new bundle fires `bundle_change`; no change records "bundle unchanged" |
 | `clean_up_bundles` | deletes bundles past retention |
-| `clean_up_workflow_history` | deletes finished runs and their steps older than `workflow.history_retention_days` (default 30); queued and running runs are kept |
+| `clean_up_workflow_history` | deletes finished runs and their steps older than `workflow.history_retention_hours` (default 720, 30 days); queued and running runs are kept |
 | `evaluate_policy` | runs the policy evaluator on a private OPA serving the current bundle |
 
 `args` are passed as keyword arguments. To add a new action, add one entry to `WorkflowRunner.actions`.

@@ -228,7 +228,7 @@ def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: Work
     old_done = add("success", old)
     old_running = add("running", old)
     recent = add("success", now, triggered_by=old_done)
-    runner.config.history_retention_days = 30
+    runner.config.history_retention_hours = 720
 
     outcome = runner._clean_up_workflow_history()
 
@@ -241,7 +241,7 @@ def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: Work
     assert remaining == {old_running, recent}
     assert old_steps == []
     assert recent_trigger is None
-    assert outcome.result.endswith("runs older than 30 days")
+    assert outcome.result.endswith("runs older than 720 hours")
 
 
 def test_enqueue_folds_into_an_already_queued_run(runner: WorkflowRunner) -> None:

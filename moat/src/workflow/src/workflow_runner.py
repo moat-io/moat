@@ -334,9 +334,9 @@ class WorkflowRunner:
             BundleService.clean_up_bundle_storage(session=session, event_logger=self.event_logger)
 
     def _clean_up_workflow_history(self) -> StepResult:
-        """Deletes finished runs, and their steps, older than workflow.history_retention_days."""
-        days: int = int(self.config.history_retention_days)
-        cutoff: datetime = datetime.now(timezone.utc) - timedelta(days=days)
+        """Deletes finished runs, and their steps, older than workflow.history_retention_hours."""
+        hours: int = int(self.config.history_retention_hours)
+        cutoff: datetime = datetime.now(timezone.utc) - timedelta(hours=hours)
         executions = WorkflowExecutionDbo
         with self.database.Session.begin() as session:
             # ids first, as MySQL cannot change a table in a statement that also selects from it
@@ -358,8 +358,8 @@ class WorkflowRunner:
                     delete(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id.in_(batch))
                 )
                 session.execute(delete(executions).where(executions.id.in_(batch)))
-        logger.info(f"Deleted {len(ids)} workflow runs older than {days} days")
-        return StepResult(result=f"deleted {len(ids)} runs older than {days} days")
+        logger.info(f"Deleted {len(ids)} workflow runs older than {hours} hours")
+        return StepResult(result=f"deleted {len(ids)} runs older than {hours} hours")
 
     def _enqueue_downstream(self, name: str, execution_id: int) -> None:
         """Queue workflows triggered by this one succeeding, so a run in any process (e.g. a kubernetes Job) hands on to celery."""

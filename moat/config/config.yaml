@@ -52,7 +52,7 @@ event_logger.http.send_as_list: "true"
 # workflows: a trigger starts the workflow, then steps run in order on a celery worker
 # actions: ingest, refresh_bundle (fires bundle_change when a new bundle was generated),
 #          clean_up_bundles, clean_up_workflow_history (deletes finished runs older than
-#          workflow.history_retention_days, default 30), evaluate_policy
+#          workflow.history_retention_hours, default 720 = 30 days), evaluate_policy
 # a step with `when: bundle_change` runs only if an earlier step of the run fired it, else the run is skipped
 # trigger types: cron (cron), interval (interval_s), bundle_change, manual (cli run-workflow --name <name> [--enqueue]),
 #                workflow_success (workflow): queued on celery when the named workflow succeeds, wherever it ran
@@ -61,7 +61,7 @@ event_logger.http.send_as_list: "true"
 # scheduler: native = celery beat starts cron/interval workflows (entrypoint start-workflow-scheduler)
 #            kubernetes = cli render-workflow-cronjobs --image <image> emits CronJobs for cron workflows
 workflow.scheduler: native
-workflow.history_retention_days: "30"
+workflow.history_retention_hours: "720"
 workflow.broker_url: redis://localhost:6379/0
 #workflow.workflows:
 #  nightly_sync:

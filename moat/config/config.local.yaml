@@ -10,6 +10,9 @@ policy_evaluator.max_workers: "4"
 # every OPA request and response is logged at INFO, hundreds of KB per evaluation
 logger.opa_client_level: "WARNING"
 
+# keep an hour of workflow history locally; clean_up_workflow_history deletes older runs
+workflow.history_retention_hours: "1"
+
 # scripts/start_workflows.sh: refresh the bundle often, and evaluate in the same run only
 # when the refresh built a new bundle
 workflow.workflows:
