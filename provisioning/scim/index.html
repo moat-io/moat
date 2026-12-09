@@ -1350,7 +1350,12 @@
 <h3 id="client-configuration">Client Configuration</h3>
 <p>When connecting a client to moat's SCIM2.0 server, minimal configuration is required as a <code>/ServiceProviderConfig</code> 
 endpoint has been provided, which allows auto-configuration of clients. </p>
-<p>The SCIM2.0 service is available at <code>/api/scim/v2/</code></p>
+<p>The SCIM2.0 service is available at <code>/api/scim/v2/</code> by default.</p>
+<p>To serve SCIM endpoints under a source-specific path, set <code>api.scim.scim_source</code>. For example:</p>
+<pre><code class="language-yaml">api.scim.scim_source: identity-provider
+</code></pre>
+<p>With this setting, SCIM endpoints are available under <code>/api/scim/v2/identity-provider/</code> (for example,
+<code>/api/scim/v2/identity-provider/Users</code>). If omitted or set to <code>null</code>, the source segment is not included.</p>
 <h3 id="authentication">Authentication</h3>
 <p>See <a href="../../security/auth/">auth</a> for details of API authentication </p>
 <h2 id="schemas">Schemas</h2>
@@ -1360,6 +1365,38 @@ endpoint has been provided, which allows auto-configuration of clients. </p>
 <li><code>/moat/config/scim_user_schema.json</code></li>
 <li><code>/moat/config/scim_group_schema.json</code></li>
 </ul>
+<p>Schema definitions are provided as individual JSON files on the Moat filesystem. The default files are
+<code>moat/config/scim_user_schema.json</code> and <code>moat/config/scim_group_schema.json</code>. To add or replace definitions, mount the
+files in the configured schema directory and ensure their filenames match the configured regex:</p>
+<pre><code class="language-yaml">api.scim.scim_schema_path: /opt/moat/scim
+api.scim.scim_schema_file_regex: scim_.*_schema\.json
+</code></pre>
+<p>By default, the directory is <code>moat/config</code> and the regex is <code>scim_.*_schema\.json</code>. Every matching JSON file is
+loaded and exposed by the <code>/Schemas</code> collection endpoint. Each file should contain a SCIM Schema resource, including
+an <code>id</code> and its schema attributes. For example:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;urn:example:params:scim:schemas:custom:Employee&quot;,
+  &quot;name&quot;: &quot;Employee&quot;,
+  &quot;description&quot;: &quot;Custom employee attributes&quot;,
+  &quot;attributes&quot;: [
+    {
+      &quot;name&quot;: &quot;department&quot;,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;multiValued&quot;: false,
+      &quot;description&quot;: &quot;Employee department&quot;,
+      &quot;required&quot;: false,
+      &quot;mutability&quot;: &quot;readWrite&quot;,
+      &quot;returned&quot;: &quot;default&quot;,
+      &quot;uniqueness&quot;: &quot;none&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Custom schema definitions can be presented in exactly the same way: put each definition in a matching JSON file in the
+configured directory. Clients can list all discovered schemas at <code>/Schemas</code> or retrieve an individual definition at
+<code>/Schemas/&lt;schema-id&gt;</code> (URL-encode the schema ID as required by the client). Publishing a schema describes its
+attributes to SCIM clients; it does not configure Moat's payload extraction. For custom payload attributes, configure
+the relevant <code>jsonpath</code> settings described below.</p>
 <h3 id="urnietfparamsscimschemascore20user">urn:ietf:params:scim:schemas:core:2.0:User</h3>
 <table>
 <thead>

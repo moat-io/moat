@@ -892,6 +892,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#apiscimscim_source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apiscimscim_schema_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_schema_path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apiscimscim_schema_file_regex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_schema_file_regex
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#databasedatabase" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1637,6 +1670,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#apiscimscim_source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_source
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apiscimscim_schema_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_schema_path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apiscimscim_schema_file_regex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        api.scim.scim_schema_file_regex
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#databasedatabase" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2276,6 +2342,28 @@
 <li>Example: <code>/data/principals.json</code></li>
 </ul>
 <p>The path to the JSON file containing principal data.</p>
+<h2 id="apiscimscim_source"><code>api.scim.scim_source</code></h2>
+<ul>
+<li>Type: <code>string</code></li>
+<li>Default: <code>&lt;none&gt;</code></li>
+<li>Example: <code>identity-provider</code></li>
+</ul>
+<p>Optional source identifier inserted into the path of all SCIM endpoints, between <code>/api/scim/v2/</code> and the endpoint
+(for example, <code>/api/scim/v2/identity-provider/Users</code>). When omitted, the SCIM paths remain unchanged.</p>
+<h2 id="apiscimscim_schema_path"><code>api.scim.scim_schema_path</code></h2>
+<ul>
+<li>Type: <code>string</code></li>
+<li>Default: <code>moat/config</code></li>
+<li>Example: <code>/opt/moat/scim</code></li>
+</ul>
+<p>Directory containing SCIM schema JSON files.</p>
+<h2 id="apiscimscim_schema_file_regex"><code>api.scim.scim_schema_file_regex</code></h2>
+<ul>
+<li>Type: <code>string</code></li>
+<li>Default: <code>scim_.*_schema\.json</code></li>
+<li>Example: <code>.*\.json</code></li>
+</ul>
+<p>Regular expression matched against schema filenames in <code>api.scim.scim_schema_path</code>.</p>
 <h2 id="databasedatabase"><code>database.database</code></h2>
 <ul>
 <li>Type: <code>string</code></li>
