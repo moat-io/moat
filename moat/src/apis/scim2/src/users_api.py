@@ -2,15 +2,14 @@ from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response, g
 import uuid
 from apis.common import authenticate
-from apis.models import ApiConfig
 
 from repositories import PrincipalRepository
 from models import PrincipalDbo
 from services.scim2 import ScimUsersService
+from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.users_api")
-bp = Blueprint("scim2_users", __name__, url_prefix="/api/scim/v2/Users")
-api_config: ApiConfig = ApiConfig.load_by_api_name(api_name="scim")
+bp = Blueprint("scim2_users", __name__, url_prefix=api_config.url_prefix + "Users")
 
 
 def create_id() -> str:

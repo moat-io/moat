@@ -16,4 +16,4 @@ class ApiConfig(AppConfigModelBase):
 
     @classmethod
     def load_by_api_name(cls, api_name: str) -> "ApiConfig":
-        return ApiConfig.load(config_prefix=f"{cls.CONFIG_PREFIX}.{api_name}")
+        return cls.load(config_prefix=f"{cls.CONFIG_PREFIX}.{api_name}")

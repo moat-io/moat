@@ -18,6 +18,3 @@ class ScimConfig(AppConfigModelBase):
     group_source_uid_jsonpath: str = "$.id"
     group_member_username_jsonpath: str = "$.members[?(@.type == User)].value"
     group_member_username_regex: str = "^(.*)@.*"
-
-    user_schema_filepath: str = "moat/config/scim_user_schema.json"
-    group_schema_filepath: str = "moat/config/scim_group_schema.json"
