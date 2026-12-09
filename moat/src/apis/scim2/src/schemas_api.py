@@ -2,10 +2,15 @@ import json
 from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response
 from services.scim2 import ScimConfig
+from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.schemas_api")
 scim_config = ScimConfig.load()
-bp = Blueprint("scim2_schemas", __name__, url_prefix="/api/scim/v2/Schemas")
+bp = Blueprint(
+    "scim2_schemas",
+    __name__,
+    url_prefix=api_config.url_prefix + "Schemas",
+)
 
 
 @bp.route("", methods=["GET"])

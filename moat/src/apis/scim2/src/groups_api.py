@@ -2,13 +2,12 @@ from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response, g
 import uuid
 from apis.common import authenticate
-from apis.models import ApiConfig
 from models import PrincipalGroupDbo
 from services.scim2 import ScimGroupsService
+from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.groups_api")
-bp = Blueprint("scim2_groups", __name__, url_prefix="/api/scim/v2/Groups")
-api_config: ApiConfig = ApiConfig.load_by_api_name(api_name="scim")
+bp = Blueprint("scim2_groups", __name__, url_prefix=api_config.url_prefix + "Groups")
 
 
 def create_id() -> str:

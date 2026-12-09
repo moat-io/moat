@@ -44,6 +44,14 @@ A secret value used for common operations.
 
 The path to the JSON file containing principal data.
 
+## `api.scim.scim_source`
+* Type: `string`
+* Default: `<none>`
+* Example: `identity-provider`
+
+Optional source identifier inserted into the path of all SCIM endpoints, between `/api/scim/v2/` and the endpoint
+(for example, `/api/scim/v2/identity-provider/Users`). When omitted, the SCIM paths remain unchanged.
+
 ## `database.database`
 * Type: `string`
 * Default: `<none>`

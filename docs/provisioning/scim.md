@@ -6,7 +6,16 @@ Moat provides a `SCIM2.0` compliant interface to make it easy for identity provi
 When connecting a client to moat's SCIM2.0 server, minimal configuration is required as a `/ServiceProviderConfig` 
 endpoint has been provided, which allows auto-configuration of clients. 
 
-The SCIM2.0 service is available at `/api/scim/v2/`
+The SCIM2.0 service is available at `/api/scim/v2/` by default.
+
+To serve SCIM endpoints under a source-specific path, set `api.scim.scim_source`. For example:
+
+```yaml
+api.scim.scim_source: identity-provider
+```
+
+With this setting, SCIM endpoints are available under `/api/scim/v2/identity-provider/` (for example,
+`/api/scim/v2/identity-provider/Users`). If omitted or set to `null`, the source segment is not included.
 
 ### Authentication
 See [auth](../security/auth.md) for details of API authentication 
@@ -136,4 +145,3 @@ scim.principal_attributes_jsonpath = "$.'urn:ietf:params:scim:custom'"
 A client does not need to implement the full SCIM protocol in order to interact with the SCIM APIs. Fully-compliant 
 SCIM clients will use the metadata APIs (`/ResourceTypes`) etc, however simpler clients may prefer to directly use the
 `/User` and `/Group` endpoints. Each of these endpoints provides a standard CRUD interface via REST.
-
