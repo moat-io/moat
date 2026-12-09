@@ -136,6 +136,28 @@ def test_get_users(flask_test_client: FlaskClient):
     }
 
 
+def test_get_users_total_count_excludes_other_sources(
+    flask_test_client: FlaskClient, database_empty: Database
+):
+    with database_empty.Session.begin() as session:
+        session.add(
+            PrincipalDbo(
+                fq_name="other.source.user",
+                source_type="other-source",
+                source_uid="other-source-user",
+            )
+        )
+
+    response = flask_test_client.get(
+        "/api/scim/v2/Users",
+        headers={"Authorization": "Bearer scim-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json["totalResults"] == 1
+    assert len(response.json["Resources"]) == 1
+
+
 def test_get_user(flask_test_client: FlaskClient):
     user_id: str = "12345678-1234-5678-1234-567812345678"
     response = flask_test_client.get(
