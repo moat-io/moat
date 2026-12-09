@@ -58,6 +58,7 @@ The version is stored in `<repo-root>/version.txt` and follows
   three-part numeric SemVer version, stop and ask how to handle it rather than
   guessing.
 - Edit only the version value and include `version.txt` in the PR.
+- In the PR details, include the version change in the commit message.
 
 ## 4. Validate and commit on the branch
 
