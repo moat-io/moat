@@ -28,6 +28,10 @@ The default schema files are located at:
 * `/moat/config/scim_user_schema.json`
 * `/moat/config/scim_group_schema.json`
 
+The `/Schemas` endpoint discovers all schema JSON files in `api.scim.scim_schema_path` that match
+`api.scim.scim_schema_file_regex`. By default, the directory is `moat/config` and the filename pattern is
+`scim_.*_schema\.json`. Add schema JSON files matching this pattern to expose them through the endpoint.
+
 ### urn:ietf:params:scim:schemas:core:2.0:User
 
 | Field                  | Type   | Purpose                                               |

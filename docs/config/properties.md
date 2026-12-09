@@ -52,6 +52,20 @@ The path to the JSON file containing principal data.
 Optional source identifier inserted into the path of all SCIM endpoints, between `/api/scim/v2/` and the endpoint
 (for example, `/api/scim/v2/identity-provider/Users`). When omitted, the SCIM paths remain unchanged.
 
+## `api.scim.scim_schema_path`
+* Type: `string`
+* Default: `moat/config`
+* Example: `/opt/moat/scim`
+
+Directory containing SCIM schema JSON files.
+
+## `api.scim.scim_schema_file_regex`
+* Type: `string`
+* Default: `scim_.*_schema\.json`
+* Example: `.*\.json`
+
+Regular expression matched against schema filenames in `api.scim.scim_schema_path`.
+
 ## `database.database`
 * Type: `string`
 * Default: `<none>`
