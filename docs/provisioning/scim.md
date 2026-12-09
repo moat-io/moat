@@ -28,9 +28,44 @@ The default schema files are located at:
 * `/moat/config/scim_user_schema.json`
 * `/moat/config/scim_group_schema.json`
 
-The `/Schemas` endpoint discovers all schema JSON files in `api.scim.scim_schema_path` that match
-`api.scim.scim_schema_file_regex`. By default, the directory is `moat/config` and the filename pattern is
-`scim_.*_schema\.json`. Add schema JSON files matching this pattern to expose them through the endpoint.
+Schema definitions are provided as individual JSON files on the Moat filesystem. The default files are
+`moat/config/scim_user_schema.json` and `moat/config/scim_group_schema.json`. To add or replace definitions, mount the
+files in the configured schema directory and ensure their filenames match the configured regex:
+
+```yaml
+api.scim.scim_schema_path: /opt/moat/scim
+api.scim.scim_schema_file_regex: scim_.*_schema\.json
+```
+
+By default, the directory is `moat/config` and the regex is `scim_.*_schema\.json`. Every matching JSON file is
+loaded and exposed by the `/Schemas` collection endpoint. Each file should contain a SCIM Schema resource, including
+an `id` and its schema attributes. For example:
+
+```json
+{
+  "id": "urn:example:params:scim:schemas:custom:Employee",
+  "name": "Employee",
+  "description": "Custom employee attributes",
+  "attributes": [
+    {
+      "name": "department",
+      "type": "string",
+      "multiValued": false,
+      "description": "Employee department",
+      "required": false,
+      "mutability": "readWrite",
+      "returned": "default",
+      "uniqueness": "none"
+    }
+  ]
+}
+```
+
+Custom schema definitions can be presented in exactly the same way: put each definition in a matching JSON file in the
+configured directory. Clients can list all discovered schemas at `/Schemas` or retrieve an individual definition at
+`/Schemas/<schema-id>` (URL-encode the schema ID as required by the client). Publishing a schema describes its
+attributes to SCIM clients; it does not configure Moat's payload extraction. For custom payload attributes, configure
+the relevant `jsonpath` settings described below.
 
 ### urn:ietf:params:scim:schemas:core:2.0:User
 
