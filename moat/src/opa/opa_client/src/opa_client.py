@@ -1,4 +1,3 @@
-import logging
 import threading
 
 import requests
@@ -197,10 +196,8 @@ class OpaClient:
         self, url: str, opa_request: OpaRequestModel | OpaQueryModel
     ) -> dict | None:
         opa_payload: dict = opa_request.model_dump()
-        info_enabled: bool = logger.isEnabledFor(logging.INFO)
         try:
-            if info_enabled:
-                logger.info(f"OPA request: url: {url} payload: {opa_payload}")
+            logger.debug("OPA request: url: %s payload: %s", url, opa_payload)
             response: requests.Response = self._session().post(
                 url=url, json=opa_payload, timeout=float(self.config.timeout_seconds)
             )
@@ -220,8 +217,9 @@ class OpaClient:
             logger.error(f"OPA returned invalid JSON: {e} Body: {response.text[:1000]}")
             return None
 
-        if info_enabled:
-            logger.info(
-                f"OPA response: status code: {response.status_code} Json: {response_json} Body: {response.text}"
-            )
+        logger.debug(
+            "OPA response: status code: %s Json: %s",
+            response.status_code,
+            response_json,
+        )
         return response_json
