@@ -109,14 +109,14 @@ only needs to reach `workflow.broker_url`.
 
 ## Run history
 
-Migration `02e24949c606` adds:
+Migration `2d8939312db0` adds:
 
 - `workflow_executions`: `workflow_name`, `trigger_type`, `status` (queued, running, success, skipped, failure),
   `error`, `created_at`, `started_at`, `completed_at`
 - `workflow_step_executions`: `workflow_execution_id`, `step_index`, `action`, `status`, `error`,
   `started_at`, `completed_at`
 
-Migration `9d915981ae40` adds lineage:
+It also adds lineage:
 
 - `workflow_executions.triggered_by_execution_id`: the run whose success or event queued this one
   (shown as `← #42` on the Workflows page). When triggers are folded together, the first one is kept.
@@ -150,7 +150,7 @@ order by evaluate.id desc;
 |---|---|
 | `moat/src/workflow/` | new: config model, Celery app and beat schedule, runner, CronJob renderer, tests |
 | `moat/src/models/src/dbos/workflow_execution_dbo.py` | new history tables |
-| `moat/src/alembic/versions/02e24949c606_workflow_executions.py` | migration |
+| `moat/src/alembic/versions/2d8939312db0_policy_evaluator_bundle_and_workflows.py` | migration (evaluator bundle columns and indexes, workflow tables) |
 | `moat/src/worker/` | removed; its jobs are the default `refresh_bundle` and `clean_up_bundles` workflows |
 | `moat/src/policy_evaluator/` | `policy_evaluator.opa: private` (default) evaluates on a local OPA serving the evaluated bundle; `evaluate_on_bundle_change` removed |
 | `moat/src/cli/src/cli.py` | `run-workflow`, `render-workflow-cronjobs`; `start-worker` removed |
