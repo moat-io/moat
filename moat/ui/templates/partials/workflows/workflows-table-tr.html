@@ -2,11 +2,11 @@
 {% from "partials/workflows/status-badge.html" import status_badge %}
 {% for row in executions %}
 {% set execution = row.execution %}
-{# clicking a run loads its steps once into the row below, then toggles that row #}
+{# clicking a finished run loads its steps once into the row below; active runs re-fetch on toggle #}
 <tr class="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
     title="Show steps"
     hx-get="{{ url_for('workflows.run_steps', execution_id=execution.id) }}"
-    hx-trigger="click once"
+    hx-trigger="{{ 'click' if execution.status in ('queued', 'running') else 'click once' }}"
     hx-target="#run-{{ execution.id }}-steps"
     onclick="document.getElementById('run-{{ execution.id }}-steps-row').classList.toggle('hidden')">
     <td class="moat-cell text-sm font-mono text-gray-500 dark:text-gray-400">{{ execution.id }}</td>

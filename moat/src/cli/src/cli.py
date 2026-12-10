@@ -8,6 +8,7 @@ from models import ObjectTypeEnum
 from policy_evaluator import PolicyEvaluator
 from workflow import WorkflowRunner, render_cronjobs
 from workflow.src.workflow_config import WorkflowConfig
+from workflow.src.workflow_runner import TRIGGER_TYPES
 from role_mapper import RoleMapper
 
 
@@ -60,17 +61,28 @@ def evaluate_policy():
     default=False,
     help="Hand the run to a celery worker instead of running it in this process",
 )
-def run_workflow(name: str, enqueue: bool):
+@click.option(
+    "--trigger-type",
+    type=click.Choice(list(TRIGGER_TYPES)),
+    default="manual",
+    show_default=True,
+    help="Trigger source recorded on the workflow execution",
+)
+def run_workflow(name: str, enqueue: bool, trigger_type: str):
     database: Database = Database()
     database.connect()
-    workflow_runner: WorkflowRunner = WorkflowRunner(
-        database=database, event_logger=EventLogger()
-    )
-    if enqueue:
-        workflow_runner.enqueue(name=name, trigger_type="manual")
-        return
+    try:
+        workflow_runner: WorkflowRunner = WorkflowRunner(
+            database=database, event_logger=EventLogger()
+        )
+        if enqueue:
+            workflow_runner.enqueue(name=name, trigger_type=trigger_type)
+            return
+        succeeded: bool = workflow_runner.run(name=name, trigger_type=trigger_type)
+    finally:
+        database.disconnect()
     # non-zero exit so schedulers (e.g. kubernetes CronJobs) see the failure
-    sys.exit(0 if workflow_runner.run(name=name) else 1)
+    sys.exit(0 if succeeded else 1)
 
 
 @cli.command()

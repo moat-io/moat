@@ -4,7 +4,7 @@ from flask_pydantic import validate
 from views.controllers import WorkflowsController, build_graph
 from views.models import PAGE_SIZE_OPTIONS, BreadcrumbsVm, TableQueryVm
 
-from .shell import render_view
+from .shell import is_htmx_request, render_view
 
 bp = Blueprint("workflows", __name__, url_prefix="/workflows")
 
@@ -12,6 +12,9 @@ bp = Blueprint("workflows", __name__, url_prefix="/workflows")
 @bp.route("/", methods=["GET"])
 @validate()
 def index(query: TableQueryVm):
+    if not is_htmx_request():
+        return render_view("partials/workflows/workflows-search.html")
+
     with g.database.Session.begin() as session:
         definitions: list[dict] = WorkflowsController.get_definitions(session=session)
         return render_view(

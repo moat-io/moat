@@ -60,7 +60,7 @@ event_logger.http.send_as_list: "true"
 # trigger types: cron (cron), interval (interval_s), bundle_change, manual (cli run-workflow --name <name> [--enqueue]),
 #                workflow_success (workflow): queued on celery when the named workflow succeeds, wherever it ran
 # one run of a workflow at a time; triggers arriving meanwhile become a single queued run
-# without workflow.workflows: refresh_bundle every minute and clean_up_bundles hourly
+# without workflow.workflows: refresh_bundle every minute, clean_up_bundles hourly, and clean_up_workflow_history daily
 # scheduler: native = celery beat starts cron/interval workflows (entrypoint start-workflow-scheduler)
 #            kubernetes = cli render-workflow-cronjobs --image <image> emits CronJobs for cron workflows
 workflow.scheduler: native

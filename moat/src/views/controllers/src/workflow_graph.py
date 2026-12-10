@@ -82,10 +82,11 @@ def build_graph(definitions: list[dict]) -> WorkflowGraph:
 
     for definition in definitions:
         workflow: GraphNode = nodes[definition["name"]]
-        trigger: dict = definition["trigger_config"]
-        if trigger["type"] == "workflow_success" and trigger.get("workflow") in nodes:
+        trigger: dict = definition.get("trigger_config") or {}
+        trigger_type: str | None = trigger.get("type")
+        if trigger_type == "workflow_success" and trigger.get("workflow") in nodes:
             add_edge(nodes[trigger["workflow"]], workflow, "success")
-        elif trigger["type"] == "bundle_change":
+        elif trigger_type == "bundle_change":
             event = nodes.setdefault(BUNDLE_CHANGE, GraphNode(id=BUNDLE_CHANGE, kind="event", label="bundle_change"))
             add_edge(event, workflow)
         else:
@@ -95,7 +96,12 @@ def build_graph(definitions: list[dict]) -> WorkflowGraph:
 
     if BUNDLE_CHANGE in nodes:
         for definition in definitions:
-            if "refresh_bundle" in definition["steps"]:
+            step_actions = definition.get("actions")
+            if step_actions is None:
+                step_actions = [
+                    step.split(" if ", 1)[0] for step in definition.get("steps", [])
+                ]
+            if "refresh_bundle" in step_actions:
                 add_edge(nodes[definition["name"]], nodes[BUNDLE_CHANGE], "new bundle")
 
     # longest path layering; bounded so a bundle_change loop (a refresh triggered by bundle_change) still ends

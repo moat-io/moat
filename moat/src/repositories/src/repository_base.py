@@ -199,13 +199,16 @@ class RepositoryBase:
         )
 
     @staticmethod
-    def _get_component_like_pattern(attribute_value: str) -> str:
-        escaped: str = (
-            attribute_value.strip()
-            .replace("\\", "\\\\")
+    def _escape_like(term: str) -> str:
+        return (
+            term.replace("\\", "\\\\")
             .replace("%", "\\%")
             .replace("_", "\\_")
         )
+
+    @staticmethod
+    def _get_component_like_pattern(attribute_value: str) -> str:
+        escaped: str = RepositoryBase._escape_like(attribute_value.strip())
         return f"%,{escaped},%"
 
     @staticmethod

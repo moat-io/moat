@@ -11,7 +11,7 @@ from models import (
     PrincipalHistoryDbo,
     PrincipalStagingDbo,
 )
-from sqlalchemy import and_, desc, or_, union_all
+from sqlalchemy import and_, case, desc, or_, union_all
 from sqlalchemy.orm import Query, selectinload
 from sqlalchemy.sql import func, text
 
@@ -44,9 +44,11 @@ class PrincipalRepository(RepositoryBase):
 
     @staticmethod
     def get_fq_names_by_user_name(session) -> dict[str, str]:
-        # active rows sort last so they win when a user_name is reused
+        # active=True rows sort last (and ties break by principal_id) so they win when a user_name is reused,
+        # without NULL sorting after TRUE under PostgreSQL's default NULLS LAST ordering.
         rows = session.query(PrincipalDbo.user_name, PrincipalDbo.fq_name).order_by(
-            PrincipalDbo.active
+            case((PrincipalDbo.active == True, 1), else_=0),
+            PrincipalDbo.principal_id,
         )
         return {user_name: fq_name for user_name, fq_name in rows}
 

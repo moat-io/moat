@@ -43,8 +43,8 @@ The api server runs under `uwsgi` it can be started with the following command
 
 ## Workflows (Celery worker and beat)
 Background work runs as workflows (see [Workflows](../workflow.md)): a Celery worker runs them and
-Celery beat starts the scheduled ones. By default `refresh_bundle` runs every minute and `clean_up_bundles`
-hourly. Both need Redis (`workflow.broker_url`).
+Celery beat starts the scheduled ones. By default `refresh_bundle` runs every minute, `clean_up_bundles`
+hourly, and `clean_up_workflow_history` daily. Both need Redis (`workflow.broker_url`).
 
 The worker builds the bundles that the API container serves, so they need the same filesystem. In a
 kubernetes deployment, run the worker in the same pod as the API with a shared `emptyDir` volume.
@@ -91,7 +91,7 @@ The following Kubernetes manifest templates are provided in the `/kubernetes` di
   - Shared `bundle-storage` emptyDir volume mounted at `/opt/moat/bundles` for OPA bundle sharing
   - ConfigMap mounts for application config and Trino policy files
 
-- **`redis.yaml`**: Redis, the Celery broker for workflows. An example only; prefer a managed Redis.
+- **`redis.yaml`**: Redis deployment and service (`moat-redis`) used as the Celery workflow broker. An example only; prefer a managed Redis.
 
 - **`service.yaml`**: ClusterIP Service exposing the API server on port 8000 within the cluster.
 
@@ -104,8 +104,6 @@ The following Kubernetes manifest templates are provided in the `/kubernetes` di
 - **`principal-ingestion-cronjob.yaml`**: CronJob that runs hourly to ingest principals (users/groups) from identity providers using the HTTP connector.
 
 - **`resource-ingestion-cronjob.yaml`**: CronJob that runs hourly to ingest resources (databases/tables/columns) from Trino using the DBAPI connector.
-
-- **`redis.yaml`**: Redis deployment and service (`moat-redis`) used as the Celery workflow broker.
 
 
 

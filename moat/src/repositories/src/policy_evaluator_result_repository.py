@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import islice
 from typing import Tuple
 
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo
@@ -31,6 +32,9 @@ class MergeResultCounts:
     inserted: int = 0
     reactivated: int = 0
     deactivated: int = 0
+
+
+STAGE_INSERT_BATCH_SIZE: int = 10_000
 
 
 class PolicyEvaluatorResultRepository(RepositoryBase):
@@ -72,12 +76,16 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
                 PolicyEvaluatorResultDbo.record_created_date > newer_than
             )
         if search_term:
-            for term in search_term.split():
-                wildcard: str = f"%{term}%"
+            for term in RepositoryBase._split_search_terms(search_term=search_term):
+                wildcard: str = f"%{RepositoryBase._escape_like(term)}%"
                 query = query.filter(
                     or_(
-                        PolicyEvaluatorResultDbo.principal_fq_name.ilike(wildcard),
-                        PolicyEvaluatorResultDbo.resource_fq_name.ilike(wildcard),
+                        PolicyEvaluatorResultDbo.principal_fq_name.ilike(
+                            wildcard, escape="\\"
+                        ),
+                        PolicyEvaluatorResultDbo.resource_fq_name.ilike(
+                            wildcard, escape="\\"
+                        ),
                     )
                 )
 
@@ -159,10 +167,15 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
                 # make the planner pick a nested loop over millions of rows
                 connection.execute(text(f"ANALYZE {staged.name}, {results.name}"))
             elif rows:
-                connection.execute(
-                    staged.insert(),
-                    [{"principal_fq_name": p, "resource_fq_name": r} for p, r in rows],
-                )
+                row_iter = iter(rows)
+                while chunk := list(islice(row_iter, STAGE_INSERT_BATCH_SIZE)):
+                    connection.execute(
+                        staged.insert(),
+                        [
+                            {"principal_fq_name": p, "resource_fq_name": r}
+                            for p, r in chunk
+                        ],
+                    )
 
             def is_staged(row):
                 return (

@@ -46,3 +46,22 @@ def test_graph_terminates_and_compacts_layers_on_a_bundle_change_loop() -> None:
     assert sorted(node.layer for node in graph.nodes) == [0, 1]
     assert min(node.x for node in graph.nodes) == 20
     assert graph.width > 0 and graph.height > 0
+
+
+def test_graph_handles_missing_trigger_type_and_conditional_refresh_bundle() -> None:
+    graph = build_graph(
+        [
+            {
+                "name": "conditional_refresh",
+                "trigger": "unknown",
+                "trigger_config": {},
+                "actions": ["refresh_bundle"],
+                "steps": ["refresh_bundle if bundle_change"],
+                "latest": None,
+            },
+            _definition("evaluate", {"type": "bundle_change"}, ["evaluate_policy"]),
+        ]
+    )
+    edges = {(e.source.id, e.target.id, e.label) for e in graph.edges}
+    assert ("conditional_refresh", "event:bundle_change", "new bundle") in edges
+    assert ("trigger:conditional_refresh", "conditional_refresh", "") in edges

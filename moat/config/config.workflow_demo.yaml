@@ -1,6 +1,7 @@
 # local demo of workflows: CONFIG_FILE_PATH=moat/config/config.workflow_demo.yaml
 config.base: moat/config/config.yaml
 
+opa_client.timeout_seconds: "30"
 workflow.scheduler: native
 workflow.broker_url: redis://localhost:6379/0
 workflow.workflows:

@@ -143,15 +143,30 @@ class PolicyEvaluator:
       rows get a fresh date and revoked rows are soft-deleted
     """
 
-    def __init__(self) -> None:
+    def __init__(self, database: Database | None = None) -> None:
         self.config: PolicyEvaluatorConfig = PolicyEvaluatorConfig().load()
         self.opa_client: OpaClient = OpaClient()
+        self._database: Database | None = database
 
     @staticmethod
     def _get_database() -> Database:
         database: Database = Database()
         database.connect()
         return database
+
+    @staticmethod
+    def _positive_int(value: object, field_name: str) -> int:
+        if isinstance(value, bool):
+            raise ValueError(f"{field_name} must be an integer > 0, got {value!r}")
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError) as e:
+            raise ValueError(
+                f"{field_name} must be an integer > 0, got {value!r}"
+            ) from e
+        if parsed <= 0:
+            raise ValueError(f"{field_name} must be > 0, got {parsed}")
+        return parsed
 
     @staticmethod
     def _chunk(items: list, batch_size: int) -> Iterator[list]:
@@ -170,67 +185,70 @@ class PolicyEvaluator:
 
     def evaluate(self) -> str:
         """Evaluates and merges the results; returns a summary naming the evaluated bundle."""
-        if self.config.batch_size <= 0:
-            raise ValueError(
-                f"policy_evaluator.batch_size must be > 0, got {self.config.batch_size}"
-            )
-        if self.config.max_workers <= 0:
-            raise ValueError(
-                f"policy_evaluator.max_workers must be > 0, got {self.config.max_workers}"
-            )
+        self.config.batch_size = self._positive_int(
+            self.config.batch_size, "policy_evaluator.batch_size"
+        )
+        self.config.max_workers = self._positive_int(
+            self.config.max_workers, "policy_evaluator.max_workers"
+        )
         logger.info(
             f"Starting policy evaluation for platform '{self.config.platform}' "
             f"with batch size {self.config.batch_size}"
         )
-        database: Database = self._get_database()
+        owns_database: bool = self._database is None
+        database: Database = self._database or self._get_database()
 
-        # Read metadata in a short transaction so no DB connection sits idle-in-transaction
-        # while starting OPA and evaluating batch HTTP requests.
-        with database.Session.begin() as session:
-            opa_bundle, platform_data, rego_texts = self._load_bundle(session=session)
-            bundle_path: str = opa_bundle.bundle_path
-            bundle_e_tag: str = opa_bundle.e_tag
-            bundle_policy_hash: str = opa_bundle.policy_hash
-            fq_names: dict[str, str] = PrincipalRepository.get_fq_names_by_user_name(
-                session=session
+        try:
+            # Read metadata in a short transaction so no DB connection sits idle-in-transaction
+            # while starting OPA and evaluating batch HTTP requests.
+            with database.Session.begin() as session:
+                opa_bundle, platform_data, rego_texts = self._load_bundle(session=session)
+                bundle_path: str = opa_bundle.bundle_path
+                bundle_e_tag: str = opa_bundle.e_tag
+                bundle_policy_hash: str = opa_bundle.policy_hash
+                fq_names: dict[str, str] = PrincipalRepository.get_fq_names_by_user_name(
+                    session=session
+                )
+                active_table_names: list[str] = (
+                    ResourceRepository.get_active_fq_names_by_platform_and_object_type(
+                        session=session,
+                        platform=self.config.platform,
+                        object_type=TABLE_OBJECT_TYPE,
+                    )
+                )
+                tables: list[str] = [
+                    fq_name
+                    for fq_name in active_table_names
+                    if self._split_fq_name(fq_name) is not None
+                ]
+                session.expunge(opa_bundle)
+
+            logger.info(f"Evaluating against bundle '{bundle_e_tag}'")
+
+            with self._opa(bundle_path):
+                grants: list[Tuple[str, str]] = self._evaluate_grants(
+                    principals=platform_data.get("principals") or {},
+                    data_objects=platform_data.get("data_objects") or {},
+                    rego_texts=rego_texts,
+                    fq_names=fq_names,
+                    tables=tables,
+                )
+
+            started: float = time.monotonic()
+            bundle_ref = OpaBundleDbo(
+                e_tag=bundle_e_tag, policy_hash=bundle_policy_hash
             )
-            active_table_names: list[str] = (
-                ResourceRepository.get_active_fq_names_by_platform_and_object_type(
+            with database.Session.begin() as session:
+                counts = PolicyEvaluatorResultRepository.merge_results(
                     session=session,
                     platform=self.config.platform,
-                    object_type=TABLE_OBJECT_TYPE,
+                    action=FILTER_TABLES_ACTION,
+                    grants=grants,
+                    opa_bundle=bundle_ref,
                 )
-            )
-            tables: list[str] = [
-                fq_name
-                for fq_name in active_table_names
-                if self._split_fq_name(fq_name) is not None
-            ]
-            session.expunge(opa_bundle)
-
-        logger.info(f"Evaluating against bundle '{bundle_e_tag}'")
-
-        with self._opa(bundle_path):
-            grants: list[Tuple[str, str]] = self._evaluate_grants(
-                principals=platform_data.get("principals") or {},
-                data_objects=platform_data.get("data_objects") or {},
-                rego_texts=rego_texts,
-                fq_names=fq_names,
-                tables=tables,
-            )
-
-        started: float = time.monotonic()
-        bundle_ref = OpaBundleDbo(
-            e_tag=bundle_e_tag, policy_hash=bundle_policy_hash
-        )
-        with database.Session.begin() as session:
-            counts = PolicyEvaluatorResultRepository.merge_results(
-                session=session,
-                platform=self.config.platform,
-                action=FILTER_TABLES_ACTION,
-                grants=grants,
-                opa_bundle=bundle_ref,
-            )
+        finally:
+            if owns_database:
+                database.disconnect()
 
         summary: str = (
             f"bundle {bundle_e_tag}: {len(grants)} grants "
@@ -316,7 +334,8 @@ class PolicyEvaluator:
         missing_groups: list[str] = [
             name
             for name, principal in principals.items()
-            if not isinstance(principal.get("groups"), list)
+            if not isinstance(principal, dict)
+            or not isinstance(principal.get("groups"), list)
         ]
         if missing_groups:
             raise ValueError(
@@ -407,14 +426,20 @@ class PolicyEvaluator:
         ]
 
     def _query_opa(self, users: list[str], tables: list[str]) -> dict[str, set[str]]:
+        batch_size: int = self._positive_int(
+            self.config.batch_size, "policy_evaluator.batch_size"
+        )
+        max_workers: int = self._positive_int(
+            self.config.max_workers, "policy_evaluator.max_workers"
+        )
         if not users or not tables:
             return {user: set() for user in users}
-        batches: list[list[str]] = list(self._chunk(tables, self.config.batch_size))
+        batches: list[list[str]] = list(self._chunk(tables, batch_size))
         jobs: list[Tuple[str, list[str]]] = [
             (user, batch) for user in users for batch in batches
         ]
         logger.info(
-            f"Sending {len(jobs):,} OPA batch requests with {self.config.max_workers} workers"
+            f"Sending {len(jobs):,} OPA batch requests with {max_workers} workers"
         )
 
         def run(job: Tuple[str, list[str]]) -> list[int]:
@@ -426,7 +451,7 @@ class PolicyEvaluator:
             )
 
         allowed: dict[str, set[str]] = {user: set() for user in users}
-        with ThreadPoolExecutor(max_workers=self.config.max_workers) as executor:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
             for (user, batch), indices in zip(jobs, executor.map(run, jobs)):
                 allowed[user].update(batch[index] for index in indices)
         return allowed

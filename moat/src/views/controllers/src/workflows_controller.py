@@ -18,30 +18,40 @@ class WorkflowsController:
     @staticmethod
     def get_definitions(session) -> list[dict]:
         """The configured workflows, each with its latest execution."""
-        workflows: dict = WorkflowConfig().load().workflows or {}
+        raw_workflows = WorkflowConfig().load().workflows or {}
+        workflows: dict = raw_workflows if isinstance(raw_workflows, dict) else {}
         latest: dict[str, WorkflowExecutionDbo] = (
             WorkflowExecutionRepository.get_latest_by_workflow_names(
                 session=session, workflow_names=list(workflows)
             )
         )
         logger.debug(f"Loaded {len(workflows)} workflow definitions")
-        return [
-            {
-                "name": name,
-                "trigger": WorkflowsController._describe_trigger(
-                    workflow.get("trigger") or {}
-                ),
-                "trigger_config": workflow.get("trigger") or {},
-                "steps": [
-                    f"{step['action']} if {step['when']}"
-                    if step.get("when")
-                    else step["action"]
-                    for step in (workflow.get("steps") or [])
-                ],
-                "latest": latest.get(name),
-            }
-            for name, workflow in workflows.items()
-        ]
+        definitions: list[dict] = []
+        for name, raw_workflow in workflows.items():
+            workflow: dict = raw_workflow if isinstance(raw_workflow, dict) else {}
+            raw_trigger = workflow.get("trigger")
+            trigger: dict = raw_trigger if isinstance(raw_trigger, dict) else {}
+            raw_steps = workflow.get("steps")
+            step_dicts: list[dict] = [
+                step for step in (raw_steps if isinstance(raw_steps, list) else [])
+                if isinstance(step, dict) and step.get("action")
+            ]
+            definitions.append(
+                {
+                    "name": name,
+                    "trigger": WorkflowsController._describe_trigger(trigger),
+                    "trigger_config": trigger,
+                    "actions": [str(step["action"]) for step in step_dicts],
+                    "steps": [
+                        f"{step['action']} if {step['when']}"
+                        if step.get("when")
+                        else str(step["action"])
+                        for step in step_dicts
+                    ],
+                    "latest": latest.get(name),
+                }
+            )
+        return definitions
 
     @staticmethod
     def get_executions_paginated(

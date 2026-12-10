@@ -86,6 +86,40 @@ def test_get_all_with_search_and_pagination(database_empty: Database) -> None:
         assert result_count == 0
         assert no_matching_rows == []
 
+        result_count, comma_rows = (
+            PolicyEvaluatorResultRepository.get_all_with_search_and_pagination(
+                session=session,
+                sort_col_name="resource_fq_name",
+                page_number=0,
+                page_size=10,
+                search_term="another, acl-test-resource-b",
+            )
+        )
+        assert result_count == 1
+        assert comma_rows[0].principal_fq_name == "another-principal"
+
+        # '_' and '%' in search_term must match literally rather than acting as SQL wildcards
+        wildcard_count, _ = (
+            PolicyEvaluatorResultRepository.get_all_with_search_and_pagination(
+                session=session,
+                sort_col_name="resource_fq_name",
+                page_number=0,
+                page_size=10,
+                search_term="acl_test",
+            )
+        )
+        assert wildcard_count == 0
+        percent_count, _ = (
+            PolicyEvaluatorResultRepository.get_all_with_search_and_pagination(
+                session=session,
+                sort_col_name="resource_fq_name",
+                page_number=0,
+                page_size=10,
+                search_term="100%",
+            )
+        )
+        assert percent_count == 0
+
         session.query(PolicyEvaluatorResultDbo).filter(
             PolicyEvaluatorResultDbo.id.in_(row_ids)
         ).delete(synchronize_session=False)
@@ -169,3 +203,32 @@ def test_merge_results_inserts_deactivates_and_reactivates(
         session.query(PolicyEvaluatorResultDbo).filter_by(platform=platform).delete(
             synchronize_session=False
         )
+
+
+def test_merge_results_chunks_non_postgres_staging_inserts() -> None:
+    from unittest import mock
+
+    from models import OpaBundleDbo
+    from repositories.src import policy_evaluator_result_repository as repo_module
+
+    session = mock.MagicMock()
+    connection = session.connection.return_value
+    connection.dialect.name = "mysql"
+    connection.execute.return_value.rowcount = 0
+
+    grants = [(f"user.{i}", f"cat.sch.t{i}") for i in range(5)]
+    with mock.patch.object(repo_module, "STAGE_INSERT_BATCH_SIZE", 2):
+        PolicyEvaluatorResultRepository.merge_results(
+            session=session,
+            platform="trino",
+            action="FilterTables",
+            grants=grants,
+            opa_bundle=OpaBundleDbo(e_tag="e1", policy_hash="h1"),
+        )
+
+    batch_sizes = [
+        len(call.args[1])
+        for call in connection.execute.call_args_list
+        if len(call.args) >= 2 and isinstance(call.args[1], list)
+    ]
+    assert sorted(batch_sizes) == [1, 2, 2]

@@ -197,7 +197,7 @@ def write_seed(out_dir: str, data: dict) -> None:
     """
     Seed files for DatabaseSeeder (out_dir/principals.json, out_dir/resources.json) and the
     policy as a static rego root (out_dir/opa/trino/policy.rego) for the bundle generator.
-    Fast-path users are seeded inactive, so the DB knows them but the bundle leaves them out.
+    svc_admin is seeded inactive so the DB knows it while the active-only bundle omits it.
     """
     principals: dict = data["trino"]["principals"]
     seed_principals: list[dict] = [

@@ -126,10 +126,34 @@ def test_latest_by_names_pagination_and_pruning(database_empty: Database) -> Non
             session=session,
             page_number=0,
             page_size=10,
-            search_term="wf_alpha failure",
+            search_term="wf_alpha, failure",
         )
         assert count == 1
         assert rows[0].id == recent_id
+
+        # '_' and '%' are escaped rather than acting as wildcards
+        WorkflowExecutionRepository.create_execution(
+            session=session,
+            workflow_name="wfXalpha",
+            trigger_type="manual",
+            status="failure",
+            created_at=now,
+        )
+        escaped_count, escaped_rows = WorkflowExecutionRepository.get_executions_paginated(
+            session=session,
+            page_number=0,
+            page_size=10,
+            search_term="wf_alpha",
+        )
+        assert escaped_count == 2
+        assert {r.workflow_name for r in escaped_rows} == {"wf_alpha"}
+        pct_count, _ = WorkflowExecutionRepository.get_executions_paginated(
+            session=session,
+            page_number=0,
+            page_size=10,
+            search_term="%",
+        )
+        assert pct_count == 0
 
         deleted = WorkflowExecutionRepository.delete_finished_before(
             session=session, cutoff=now - timedelta(days=1), batch_size=1

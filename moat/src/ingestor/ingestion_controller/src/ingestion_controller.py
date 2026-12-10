@@ -60,6 +60,9 @@ class IngestionController:
     * this controller should also provide a mutex via the ingestion process table to lock the staging tables
     """
 
+    def __init__(self, database: Database | None = None) -> None:
+        self._database: Database | None = database
+
     @staticmethod
     def _get_database() -> Database:
         database: Database = Database()
@@ -92,62 +95,69 @@ class IngestionController:
         logger.info("Starting ingestion process")
 
         # TODO create mutex - in ingestion process table?
-        database: Database = self._get_database()
+        owns_database: bool = self._database is None
+        database: Database = self._database or self._get_database()
 
-        # create connector
-        connector: ConnectorBase = ConnectorFactory.create_by_name(
-            connector_name=connector_name
-        )
+        try:
+            # create connector
+            connector: ConnectorBase = ConnectorFactory.create_by_name(
+                connector_name=connector_name
+            )
 
-        # create controller
-        controller = self._get_controller(object_type=object_type)
+            # create controller
+            controller = self._get_controller(object_type=object_type)
 
-        # load data into connector
-        connector.acquire_data(platform=platform)
+            # load data into connector
+            connector.acquire_data(platform=platform)
 
-        # create the process id & truncate staging
-        process_id: int = self._initialise_ingestion_process(
-            database=database, connector_name=connector_name, object_types=[object_type]
-        )
+            # create the process id & truncate staging
+            process_id: int = self._initialise_ingestion_process(
+                database=database,
+                connector_name=connector_name,
+                object_types=[object_type],
+            )
 
-        # ingest into staging
-        with database.Session.begin() as session:
-            try:
-                logger.info(f"Starting retrieve")
-                dios: list[BaseDio] = controller.retrieve(
-                    connector=connector,
-                )
+            # ingest into staging
+            with database.Session.begin() as session:
+                try:
+                    logger.info(f"Starting retrieve")
+                    dios: list[BaseDio] = controller.retrieve(
+                        connector=connector,
+                    )
 
-                # stage
-                logger.info(f"Starting stage")
-                controller.stage(session, dios)
-                session.commit()
-                logger.info(f"Commited data into staging table")
-            except Exception as e:
-                logger.error(f"Ingestion failed with error: {str(e)}")
-                raise
-                # TODO return error code
+                    # stage
+                    logger.info(f"Starting stage")
+                    controller.stage(session, dios)
+                    session.commit()
+                    logger.info(f"Commited data into staging table")
+                except Exception as e:
+                    logger.error(f"Ingestion failed with error: {str(e)}")
+                    raise
+                    # TODO return error code
 
-        # merge into main tables
-        with database.Session.begin() as session:
-            try:
-                # merge
-                logger.info(f"Starting merge")
-                controller.merge(
-                    session=session,
-                    ingestion_process_id=process_id,
-                    deactivate_omitted=deactivate_omitted,
-                )
+            # merge into main tables
+            with database.Session.begin() as session:
+                try:
+                    # merge
+                    logger.info(f"Starting merge")
+                    controller.merge(
+                        session=session,
+                        ingestion_process_id=process_id,
+                        deactivate_omitted=deactivate_omitted,
+                    )
 
-            finally:
-                # close ingestion process
-                logger.info(
-                    f"Completing ingestion process with process ID: {process_id}"
-                )
-                IngestionProcessRepository.complete_process(
-                    session=session, ingestion_process_id=process_id
-                )
-                session.commit()
+                finally:
+                    # close ingestion process
+                    logger.info(
+                        f"Completing ingestion process with process ID: {process_id}"
+                    )
+                    IngestionProcessRepository.complete_process(
+                        session=session, ingestion_process_id=process_id
+                    )
+                    session.commit()
+        finally:
+            if owns_database:
+                database.disconnect()
 
     @staticmethod
     def _initialise_ingestion_process(

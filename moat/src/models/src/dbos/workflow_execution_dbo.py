@@ -12,7 +12,9 @@ class WorkflowExecutionDbo(BaseModel):
     workflow_name: Mapped[str] = Column(String(255), index=True)
     trigger_type: Mapped[str] = Column(String(64))
     # the run whose success or event queued this one; folded triggers keep the first
-    triggered_by_execution_id: Mapped[int] = Column(Integer, ForeignKey("workflow_executions.id"))
+    triggered_by_execution_id: Mapped[int] = Column(
+        Integer, ForeignKey("workflow_executions.id"), index=True
+    )
     status: Mapped[str] = Column(String(50), default="queued")  # queued, running, success, skipped, failure
     error: Mapped[str] = Column(String(4096))
     created_at: Mapped[datetime] = Column(DateTimeUTC(timezone=True))

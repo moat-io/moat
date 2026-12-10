@@ -108,3 +108,48 @@ def test_table_links_a_run_to_the_run_and_bundle_that_triggered_it(
     assert "refresh_bundle" in steps
     assert "new bundle etag-1 (trino)" in steps
     assert "bundle etag-1: 37 grants" not in steps
+
+
+def test_non_htmx_index_returns_shell_without_loading_definitions(
+    flask_test_client: FlaskClient,
+) -> None:
+    from views.controllers import WorkflowsController
+
+    with mock.patch.object(WorkflowsController, "get_definitions") as get_defs:
+        response = flask_test_client.get("/workflows/")
+    assert response.status_code == 200
+    get_defs.assert_not_called()
+
+
+def test_index_tolerates_malformed_workflow_config_entries(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    config = WorkflowConfig()
+    config.workflows = {
+        "partial_wf": {"trigger": {}, "steps": ["not-a-dict", {}, {"action": "refresh_bundle", "when": "x"}]},
+        "null_wf": None,
+        "target_wf": {"trigger": {"type": "bundle_change"}, "steps": [{"action": "evaluate_policy"}]},
+    }
+    with mock.patch.object(WorkflowConfig, "load", return_value=config):
+        response = flask_test_client.get("/workflows/", headers={"HX-Request": "true"})
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "partial_wf" in page
+    assert "new bundle" in page
+
+
+def test_table_active_runs_refetch_steps_while_finished_runs_load_once(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    running_id = _add_run(database_empty, "refresh_bundle", "running")
+    done_id = _add_run(database_empty, "evaluate_policy", "success")
+
+    page = flask_test_client.get(
+        "/workflows/table", headers={"HX-Request": "true"}
+    ).get_data(as_text=True)
+    assert (
+        f'hx-get="/workflows/runs/{running_id}/steps"\n    hx-trigger="click"' in page
+    )
+    assert (
+        f'hx-get="/workflows/runs/{done_id}/steps"\n    hx-trigger="click once"' in page
+    )

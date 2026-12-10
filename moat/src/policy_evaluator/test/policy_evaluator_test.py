@@ -463,3 +463,54 @@ def test_private_opa_keeps_answering_past_a_pipe_buffer_of_logs(tmp_path) -> Non
     with policy_evaluator_module.run_opa(str(tmp_path)) as port:
         for _ in range(1000):
             assert requests.post(f"http://127.0.0.1:{port}/v1/data", json={}, timeout=5).ok
+
+
+def test_database_ownership_reuses_injected_and_disconnects_owned() -> None:
+    injected_db = Mock()
+    injected_db.Session.begin.side_effect = RuntimeError("db boom")
+    with pytest.raises(RuntimeError, match="db boom"):
+        PolicyEvaluator(database=injected_db).evaluate()
+    injected_db.connect.assert_not_called()
+    injected_db.disconnect.assert_not_called()
+
+    with mock.patch.object(policy_evaluator_module, "Database") as db_cls:
+        db_cls.return_value.Session.begin.side_effect = RuntimeError("owned boom")
+        with pytest.raises(RuntimeError, match="owned boom"):
+            PolicyEvaluator().evaluate()
+        db_cls.return_value.connect.assert_called_once()
+        db_cls.return_value.disconnect.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "field, bad_value",
+    [
+        ("batch_size", "not-an-int"),
+        ("batch_size", 0),
+        ("batch_size", True),
+        ("max_workers", "abc"),
+        ("max_workers", -1),
+        ("max_workers", False),
+    ],
+)
+def test_invalid_batch_size_or_max_workers_raises_value_error(
+    field: str, bad_value
+) -> None:
+    evaluator = _evaluator(_by_area)
+    setattr(evaluator.config, field, bad_value)
+    with pytest.raises(ValueError, match=field):
+        _grants(evaluator, ROLES, OBJECTS)
+
+
+def test_non_mapping_principal_entry_raises_value_error() -> None:
+    evaluator = _evaluator(_by_area)
+    with pytest.raises(ValueError, match="Principals without a groups list"):
+        _grants(evaluator, {"alice": ["not", "a", "dict"]}, OBJECTS)
+
+
+def test_run_opa_missing_binary_raises_clear_runtime_error(tmp_path) -> None:
+    from ..src import local_opa
+
+    with mock.patch.object(local_opa.subprocess, "Popen", side_effect=FileNotFoundError):
+        with pytest.raises(RuntimeError, match="'opa' binary not found on PATH"):
+            with local_opa.run_opa(str(tmp_path)):
+                pass

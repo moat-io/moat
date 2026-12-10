@@ -226,6 +226,9 @@ services:
     environment:
       CONFIG_FILE_PATH: config/config.docker.yaml
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      moat:
+        condition: service_healthy
     volumes:
       - ./moat/config/:/app/moat/config

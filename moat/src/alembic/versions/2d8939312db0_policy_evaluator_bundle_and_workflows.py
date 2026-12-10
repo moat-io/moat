@@ -85,6 +85,11 @@ def _upgrade_workflows() -> None:
     op.create_index(
         "ix_workflow_executions_workflow_name", "workflow_executions", ["workflow_name"]
     )
+    op.create_index(
+        "ix_workflow_executions_triggered_by_execution_id",
+        "workflow_executions",
+        ["triggered_by_execution_id"],
+    )
     op.create_table(
         "workflow_step_executions",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),

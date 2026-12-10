@@ -574,3 +574,26 @@ def test_attribute_filter_returns_nothing_when_no_record_meets_every_condition(
             )
             == set()
         )
+
+
+def test_get_fq_names_by_user_name_prefers_active_over_false_and_null(
+    database: Database,
+) -> None:
+    with database.Session() as session:
+        rows = [
+            PrincipalDbo(user_name="dup_user", fq_name="corp.dup.active_1", active=True),
+            PrincipalDbo(user_name="dup_user", fq_name="corp.dup.inactive", active=False),
+            PrincipalDbo(user_name="dup_user", fq_name="corp.dup.null_active", active=None),
+            PrincipalDbo(user_name="dup_tie", fq_name="corp.tie.first", active=True),
+            PrincipalDbo(user_name="dup_tie", fq_name="corp.tie.second", active=True),
+        ]
+        session.add_all(rows)
+        session.flush()
+        # explicitly force active=NULL past SQLAlchemy column insert default
+        rows[2].active = None
+        session.flush()
+
+        fq_names = PrincipalRepository.get_fq_names_by_user_name(session=session)
+        assert fq_names["dup_user"] == "corp.dup.active_1"
+        assert fq_names["dup_tie"] == "corp.tie.second"
+        session.rollback()

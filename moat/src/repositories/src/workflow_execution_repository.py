@@ -144,13 +144,13 @@ class WorkflowExecutionRepository(RepositoryBase):
         session, page_number: int, page_size: int, search_term: str = ""
     ) -> tuple[int, list[WorkflowExecutionDbo]]:
         query = select(WorkflowExecutionDbo)
-        for term in search_term.split():
-            wildcard: str = f"%{term}%"
+        for term in RepositoryBase._split_search_terms(search_term=search_term):
+            wildcard: str = f"%{RepositoryBase._escape_like(term)}%"
             query = query.where(
                 or_(
-                    WorkflowExecutionDbo.workflow_name.ilike(wildcard),
-                    WorkflowExecutionDbo.status.ilike(wildcard),
-                    WorkflowExecutionDbo.trigger_type.ilike(wildcard),
+                    WorkflowExecutionDbo.workflow_name.ilike(wildcard, escape="\\"),
+                    WorkflowExecutionDbo.status.ilike(wildcard, escape="\\"),
+                    WorkflowExecutionDbo.trigger_type.ilike(wildcard, escape="\\"),
                 )
             )
         total_count: int = (

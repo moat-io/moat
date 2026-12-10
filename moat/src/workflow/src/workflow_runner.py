@@ -60,13 +60,15 @@ class WorkflowRunner:
         self.database: Database = database
         self.event_logger: EventLogger = event_logger
         self.actions: dict[str, Callable[..., StepResult | None]] = {
-            "ingest": lambda object_type, **kwargs: IngestionController().ingest(
-                object_type=ObjectTypeEnum(object_type), **kwargs
-            ),
+            "ingest": lambda object_type, **kwargs: IngestionController(
+                database=self.database
+            ).ingest(object_type=ObjectTypeEnum(object_type), **kwargs),
             "refresh_bundle": self._refresh_bundle,
             "clean_up_bundles": self._clean_up_bundles,
             "clean_up_workflow_history": self._clean_up_workflow_history,
-            "evaluate_policy": lambda: StepResult(result=PolicyEvaluator().evaluate()),
+            "evaluate_policy": lambda: StepResult(
+                result=PolicyEvaluator(database=self.database).evaluate()
+            ),
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
         self.workflows: dict = (
@@ -217,6 +219,25 @@ class WorkflowRunner:
                 session=session, step_id=step_id, **values
             )
 
+    def _fail_if_non_terminal(self, execution_id: int, reason: str) -> None:
+        try:
+            with self.database.Session.begin() as session:
+                execution = WorkflowExecutionRepository.get_execution_by_id(
+                    session=session, execution_id=execution_id
+                )
+                if execution is not None and execution.status not in TERMINAL_STATUSES:
+                    WorkflowExecutionRepository.update_execution(
+                        session=session,
+                        execution_id=execution_id,
+                        status="failure",
+                        error=reason[:4096],
+                        completed_at=datetime.now(timezone.utc),
+                    )
+        except Exception as cleanup_error:
+            logger.warning(
+                f"Could not mark interrupted workflow execution {execution_id} as failed: {cleanup_error}"
+            )
+
     def enqueue(
         self, name: str, trigger_type: str, triggered_by: int | None = None
     ) -> int:
@@ -298,14 +319,23 @@ class WorkflowRunner:
             execution_id = self._create_execution(name=name, trigger_type=trigger_type)
             created_inline = True
 
-        with WorkflowExecutionRepository.workflow_lock(self.database, name):
-            if not created_inline:
-                existing_terminal_status: str | None = self._prepare_execution(
-                    name=name, execution_id=execution_id
+        try:
+            with WorkflowExecutionRepository.workflow_lock(self.database, name):
+                if not created_inline:
+                    existing_terminal_status: str | None = self._prepare_execution(
+                        name=name, execution_id=execution_id
+                    )
+                    if existing_terminal_status is not None:
+                        return existing_terminal_status != "failure"
+                status, events = self._run_steps(name, execution_id)
+        except BaseException as e:
+            # Inline runs have no Celery task carrying execution_id; leaving the row "queued"
+            # would block new runs of this workflow until QUEUED_EXPIRY (6 hours).
+            if created_inline:
+                self._fail_if_non_terminal(
+                    execution_id, f"aborted before completion: {e}"
                 )
-                if existing_terminal_status is not None:
-                    return existing_terminal_status != "failure"
-            status, events = self._run_steps(name, execution_id)
+            raise
 
         # after the lock, so the next run can start while these are queued
         if status == "success":
@@ -370,6 +400,17 @@ class WorkflowRunner:
             except Exception as e:
                 error = f"step {index} ({step['action']}): {e}"[:4096]
                 logger.exception(f"Workflow {name} failed at {error}")
+            except BaseException as e:
+                interrupted = f"step {index} ({step['action']}) interrupted: {e}"[:4096]
+                now = datetime.now(timezone.utc)
+                try:
+                    self._update_step(
+                        step_id, status="failure", error=interrupted, completed_at=now
+                    )
+                except Exception:
+                    pass
+                self._fail_if_non_terminal(execution_id, interrupted)
+                raise
 
             self._update_step(
                 step_id,

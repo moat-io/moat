@@ -429,7 +429,14 @@ def test_render_cronjobs_sanitizes_names_uses_subpath_and_supports_enqueue() -> 
     assert nightly["metadata"]["name"] == "moat-workflow-nightly"
     assert nightly["spec"]["schedule"] == "0 2 * * 1"
     container = nightly["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
-    assert container["args"] == ["run-workflow", "--name", "nightly", "--enqueue"]
+    assert container["args"] == [
+        "run-workflow",
+        "--name",
+        "nightly",
+        "--trigger-type",
+        "cron",
+        "--enqueue",
+    ]
     assert container["volumeMounts"] == [
         {
             "name": "cm",
@@ -443,3 +450,110 @@ def test_render_cronjobs_sanitizes_names_uses_subpath_and_supports_enqueue() -> 
     assert len(long_cj_name) <= 52
     assert long_cj_name == long_cj_name.lower()
     assert "_" not in long_cj_name
+
+
+def test_render_cronjobs_disambiguates_colliding_slugs_sanitizes_volume_and_validates_cron() -> None:
+    workflows = {
+        "nightly_sync": {"trigger": {"type": "cron", "cron": "0 1 * * *"}, "steps": [{"action": "a"}]},
+        "nightly-sync": {"trigger": {"type": "cron", "cron": "0 2 * * *"}, "steps": [{"action": "a"}]},
+    }
+    manifests = list(
+        yaml.safe_load_all(
+            render_cronjobs(
+                workflows,
+                image="moat:1",
+                namespace="moat",
+                config_map="moat.api.config",
+                secret="sec",
+            )
+        )
+    )
+    assert len(manifests) == 2
+    assert manifests[0]["metadata"]["name"] != manifests[1]["metadata"]["name"]
+    pod_spec = manifests[0]["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    vol_name = pod_spec["volumes"][0]["name"]
+    assert "." not in vol_name and len(vol_name) <= 63
+    assert pod_spec["volumes"][0]["configMap"]["name"] == "moat.api.config"
+    assert pod_spec["containers"][0]["volumeMounts"][0]["name"] == vol_name
+
+    with pytest.raises(ValueError, match="invalid cron"):
+        render_cronjobs(
+            {"bad": {"trigger": {"type": "cron", "cron": "99 2 * * *"}, "steps": [{"action": "a"}]}},
+            image="moat:1",
+            namespace="moat",
+            config_map="cm",
+            secret="sec",
+        )
+
+
+def test_inline_run_cleans_up_queued_row_on_lock_error_and_interrupt(
+    runner: WorkflowRunner,
+) -> None:
+    runner.workflows = {
+        **runner.workflows,
+        "inline_only": {"trigger": {"type": "manual"}, "steps": [{"action": "a"}]},
+    }
+    with mock.patch.object(
+        workflow_runner_module.WorkflowExecutionRepository,
+        "workflow_lock",
+        side_effect=RuntimeError("lock failed"),
+    ):
+        with pytest.raises(RuntimeError, match="lock failed"):
+            runner.run("inline_only", trigger_type="manual")
+
+    failed_lock_id = _latest_execution_id(runner, "inline_only")
+    assert _execution(runner, failed_lock_id)[0].status == "failure"
+
+    # A subsequent inline run must NOT fold into the failed row as if it were still queued
+    assert runner.run("inline_only", trigger_type="manual") is True
+    runner.actions["a"].assert_called_once()
+
+    # An interrupt mid-step marks both the step and the execution as failure
+    runner.actions["a"].side_effect = KeyboardInterrupt("worker stopping")
+    with pytest.raises(KeyboardInterrupt):
+        runner.run("inline_only", trigger_type="manual")
+    interrupted_id = _latest_execution_id(runner, "inline_only")
+    execution, steps = _execution(runner, interrupted_id)
+    assert execution.status == "failure"
+    assert "interrupted" in execution.error
+    assert steps == [("a", "failure")]
+
+
+def test_runner_shares_database_with_ingestor_and_policy_evaluator(
+    database_empty: Database,
+) -> None:
+    default_runner = WorkflowRunner(database=database_empty, event_logger=mock.Mock())
+    with mock.patch.object(workflow_runner_module, "IngestionController") as ingestor_cls:
+        default_runner.actions["ingest"](
+            connector_name="ldap",
+            platform="ldap",
+            object_type="principal",
+            deactivate_omitted=True,
+        )
+    ingestor_cls.assert_called_once_with(database=database_empty)
+
+    with mock.patch.object(workflow_runner_module, "PolicyEvaluator") as evaluator_cls:
+        evaluator_cls.return_value.evaluate.return_value = "ok"
+        assert default_runner.actions["evaluate_policy"]() == StepResult(result="ok")
+    evaluator_cls.assert_called_once_with(database=database_empty)
+
+
+def test_cli_run_workflow_passes_trigger_type_and_disconnects() -> None:
+    from click.testing import CliRunner
+    from cli.src import cli as cli_module
+
+    with (
+        mock.patch.object(cli_module, "Database") as db_cls,
+        mock.patch.object(cli_module, "EventLogger"),
+        mock.patch.object(cli_module, "WorkflowRunner") as runner_cls,
+    ):
+        runner_cls.return_value.run.return_value = True
+        res = CliRunner().invoke(
+            cli_module.cli,
+            ["run-workflow", "--name", "nightly", "--trigger-type", "cron"],
+        )
+        assert res.exit_code == 0
+        runner_cls.return_value.run.assert_called_once_with(
+            name="nightly", trigger_type="cron"
+        )
+        db_cls.return_value.disconnect.assert_called_once()
