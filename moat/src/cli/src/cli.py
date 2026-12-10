@@ -84,7 +84,15 @@ def map_acl_roles():
 @click.option("--namespace", default="moat")
 @click.option("--config-map", default="moat-api-config", help="ConfigMap holding config.yaml")
 @click.option("--secret", default="env-secret", help="Secret loaded as environment variables")
-def render_workflow_cronjobs(image: str, namespace: str, config_map: str, secret: str):
+@click.option(
+    "--enqueue",
+    is_flag=True,
+    default=False,
+    help="Have each CronJob enqueue the workflow onto Celery instead of running it in-process",
+)
+def render_workflow_cronjobs(
+    image: str, namespace: str, config_map: str, secret: str, enqueue: bool
+):
     """Print CronJob manifests for cron-triggered workflows (workflow.scheduler: kubernetes)."""
     click.echo(
         render_cronjobs(
@@ -93,6 +101,7 @@ def render_workflow_cronjobs(image: str, namespace: str, config_map: str, secret
             namespace=namespace,
             config_map=config_map,
             secret=secret,
+            enqueue=enqueue,
         )
     )
 

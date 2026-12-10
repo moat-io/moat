@@ -2,7 +2,7 @@ from flask import Blueprint, Response, g, make_response, render_template, url_fo
 from flask_pydantic import validate
 
 from views.controllers import WorkflowsController, build_graph
-from views.models import BreadcrumbsVm, TableQueryVm
+from views.models import PAGE_SIZE_OPTIONS, BreadcrumbsVm, TableQueryVm
 
 from .shell import render_view
 
@@ -19,7 +19,9 @@ def index(query: TableQueryVm):
             definitions=definitions,
             graph=build_graph(definitions),
             query_state=query,
-            breadcrumbs=BreadcrumbsVm(items=["Workflows"]),
+            breadcrumbs=BreadcrumbsVm(items=["Admin", "Workflows"]),
+            page_size_options=PAGE_SIZE_OPTIONS,
+            initial_load=True,
         )
 
 
@@ -39,6 +41,7 @@ def workflows_table(query: TableQueryVm):
                 "partials/workflows/workflows-table.html",
                 executions=executions,
                 query_state=query,
+                page_size_options=PAGE_SIZE_OPTIONS,
             )
         )
     response.headers.set("HX-Trigger-After-Swap", "initialiseFlowbite")

@@ -1,7 +1,6 @@
 import json
 import os
-import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from database import Database
 from models import (
@@ -33,7 +32,7 @@ class DatabaseSeeder:
             for mock_user in mock_users:
                 principal_dbo: PrincipalDbo = PrincipalDbo()
                 principal_dbo.fq_name = mock_user.get("username")
-                principal_dbo.activated_at = datetime.now()
+                principal_dbo.activated_at = datetime.now(UTC)
                 principal_dbo.deactivated_at = None
                 principal_dbo.first_name = mock_user.get("first_name")
                 principal_dbo.last_name = mock_user.get("last_name")
@@ -45,7 +44,7 @@ class DatabaseSeeder:
                 principal_dbo.active = mock_user.get("active", True)
 
                 # apply attributes to principal
-                for k, v in mock_user.get("attributes").items():
+                for k, v in (mock_user.get("attributes") or {}).items():
                     if isinstance(v, list):
                         v = ",".join(v)
 
@@ -53,7 +52,7 @@ class DatabaseSeeder:
                     principal_attribute_dbo.fq_name = principal_dbo.fq_name
                     principal_attribute_dbo.attribute_key = k
                     principal_attribute_dbo.attribute_value = v
-                    principal_attribute_dbo.activated_at = datetime.utcnow()
+                    principal_attribute_dbo.activated_at = datetime.now(UTC)
                     principal_dbo.attributes.append(principal_attribute_dbo)
 
                 principals.append(principal_dbo)
@@ -126,7 +125,6 @@ class DatabaseSeeder:
             ingestion_process_dbo.object_type = object_type
             session.flush()
             ingestion_process_id = ingestion_process_dbo.ingestion_process_id
-            session.commit()
         return ingestion_process_id
 
     def _ingest_objects(self, object_type: str, object_list: list):
@@ -140,9 +138,8 @@ class DatabaseSeeder:
             ingestion_process_dbo = session.get(
                 IngestionProcessDbo, ingestion_process_id
             )
-            ingestion_process_dbo.completed_at = datetime.utcnow()
+            ingestion_process_dbo.completed_at = datetime.now(UTC)
             ingestion_process_dbo.status = "completed"
-            session.commit()
 
     def db_populated(self) -> bool:
         with self.db.Session.begin() as session:

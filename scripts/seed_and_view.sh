@@ -13,7 +13,14 @@ export CONFIG_FILE_PATH=moat/config/config.local.yaml
 
 if [ "${1:-}" = "--small" ]; then
   export CONFIG_FILE_PATH=moat/config/config.local.small.yaml
-  container=$($ENGINE ps -q --filter "name=moat_local_postgres" | head -1)
+  container=$($ENGINE ps -q --filter "label=com.docker.compose.project=moat_local" --filter "label=com.docker.compose.service=postgres" | head -1)
+  if [ -z "$container" ]; then
+    container=$($ENGINE ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^moat_local[-_]postgres/ {print $1; exit}')
+  fi
+  if [ -z "$container" ]; then
+    echo "Could not find moat_local postgres container; run ./scripts/start_local.sh first" >&2
+    exit 1
+  fi
   if [ -z "$($ENGINE exec "$container" psql -U test_user -d testdb -tAc "SELECT 1 FROM pg_database WHERE datname = 'smalldb'")" ]; then
     $ENGINE exec "$container" psql -U test_user -d testdb -c "CREATE DATABASE smalldb"
   fi

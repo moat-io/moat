@@ -21,21 +21,30 @@ def run_opa(bundle_path: str, start_timeout_s: float = 60) -> Iterator[int]:
         stdout=subprocess.DEVNULL,
         stderr=stderr,
     )
+    def _read_stderr() -> str:
+        stderr.seek(0)
+        return stderr.read().decode(errors="replace")[-2000:]
+
     try:
         deadline: float = time.monotonic() + start_timeout_s
         while True:
             if process.poll() is not None:
-                stderr.seek(0)
-                raise RuntimeError(f"OPA exited while starting: {stderr.read().decode()[-2000:]}")
+                raise RuntimeError(f"OPA exited while starting: {_read_stderr()}")
             with contextlib.suppress(requests.RequestException):
                 # ?bundles: healthy only once the bundle is loaded
                 if requests.get(f"http://127.0.0.1:{port}/health?bundles", timeout=1).ok:
                     break
             if time.monotonic() > deadline:
-                raise RuntimeError(f"OPA did not start within {start_timeout_s}s")
+                raise RuntimeError(
+                    f"OPA did not start within {start_timeout_s}s: {_read_stderr()}"
+                )
             time.sleep(0.1)
         yield port
     finally:
         process.terminate()
-        process.wait()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
         stderr.close()

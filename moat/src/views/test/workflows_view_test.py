@@ -54,10 +54,13 @@ def test_index_lists_configured_workflows_with_last_run(
 
     assert response.status_code == 200
     page = response.get_data(as_text=True)
+    assert "Admin" in page
     assert "interval (every 30s)" in page
     assert "bundle_change" in page
     assert "skipped" in page
     assert "never" in page  # evaluate_policy has not run
+    assert "moat-skeleton" in page
+    assert "workflows-page-size" in page
 
 
 def test_table_shows_runs_newest_first_and_filters(
@@ -72,6 +75,7 @@ def test_table_shows_runs_newest_first_and_filters(
     assert page.index("evaluate_policy") < page.index("refresh_bundle")
     assert "boom" in page
     assert "2.0s" in page
+    assert "workflows-page-size" in page
 
     filtered = flask_test_client.get(
         "/workflows/table?search_term=failure", headers={"HX-Request": "true"}

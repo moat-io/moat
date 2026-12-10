@@ -103,9 +103,10 @@ only needs to reach `workflow.broker_url`.
 ### Scheduler modes
 
 - **native**: Celery beat schedules `cron` and `interval` workflows using Celery's own crontab.
-- **kubernetes**: `cli render-workflow-cronjobs --image <img> [--namespace --config-map --secret]`
-  prints one CronJob per `cron` workflow. Each runs `run-workflow --name <name>` in-process,
-  with `concurrencyPolicy: Forbid`, and a failed run gives a non-zero exit code.
+- **kubernetes**: `cli render-workflow-cronjobs --image <img> [--namespace --config-map --secret --enqueue]`
+  prints one CronJob per `cron` workflow. Each runs `run-workflow --name <name>` in-process by default
+  (or passes `--enqueue` to dispatch onto Celery), with `concurrencyPolicy: Forbid`, and a failed run
+  gives a non-zero exit code.
 
 ## Run history
 
@@ -247,7 +248,7 @@ worker then ran (execution 6, `workflow_success`, success).
 - Only success chaining exists; nothing triggers on failure.
 - Kubernetes Jobs that chain into Celery need network access to the broker (Redis).
 - Run only one Celery beat instance, or scheduled runs fire twice.
-- `task_acks_late` re-runs a task if its worker crashes mid-run. The retry writes its steps into the
-  same execution row, alongside the steps from the crashed attempt.
+- `task_acks_late` re-runs a task if its worker crashes mid-run. Redelivered runs skip executions that
+  already reached a terminal status and purge partial step rows from crashed `running` attempts before re-executing.
 - The bundle generator logs "Generated bundle with output: Error:" with nothing after it, but the
   bundle is still created. This comes from the existing bundle code and hasn't been investigated.

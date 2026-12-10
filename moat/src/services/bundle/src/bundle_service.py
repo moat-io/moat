@@ -36,6 +36,7 @@ class BundleService:
             if not platforms:
                 logger.warning("No supported platforms found for bundle refresh")
 
+            errors: list[str] = []
             for target_platform in platforms:
                 log: str = f"Bundle generated for platform: {target_platform}"
                 if BundleService.bundle_requires_refresh(
@@ -59,7 +60,7 @@ class BundleService:
                         )
 
                     except Exception as e:
-                        logger.error(
+                        logger.exception(
                             f"Error generating bundle for platform: {target_platform} :: {e}"
                         )
                         event_logger.log_event(
@@ -73,8 +74,14 @@ class BundleService:
                             },
                         )
                         session.rollback()
+                        errors.append(f"{target_platform}: {e}")
                 else:
                     logger.info(f"No bundle refresh required for {target_platform}")
+
+            if errors:
+                raise RuntimeError(
+                    f"Failed to generate bundle for {'; '.join(errors)}"
+                )
 
     @staticmethod
     def _get_current_datetime() -> datetime:

@@ -108,8 +108,12 @@ def build_graph(definitions: list[dict]) -> WorkflowGraph:
         if not changed:
             break
 
+    layer_map: dict[int, int] = {
+        layer: idx for idx, layer in enumerate(sorted({n.layer for n in nodes.values()}))
+    }
     rows_per_layer: dict[int, int] = {}
     for node in nodes.values():
+        node.layer = layer_map[node.layer]
         row: int = rows_per_layer.get(node.layer, 0)
         rows_per_layer[node.layer] = row + 1
         node.x = MARGIN + node.layer * COLUMN_WIDTH
