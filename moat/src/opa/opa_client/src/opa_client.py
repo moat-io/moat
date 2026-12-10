@@ -197,7 +197,7 @@ class OpaClient:
     ) -> dict | None:
         opa_payload: dict = opa_request.model_dump()
         try:
-            logger.debug("OPA request: url: %s payload: %s", url, opa_payload)
+            logger.info("OPA request: url: %s payload: %s", url, opa_payload)
             response: requests.Response = self._session().post(
                 url=url, json=opa_payload, timeout=float(self.config.timeout_seconds)
             )
@@ -217,9 +217,10 @@ class OpaClient:
             logger.error(f"OPA returned invalid JSON: {e} Body: {response.text[:1000]}")
             return None
 
-        logger.debug(
-            "OPA response: status code: %s Json: %s",
+        logger.info(
+            "OPA response: status code: %s Json: %s Body: %s",
             response.status_code,
             response_json,
+            response.text,
         )
         return response_json
