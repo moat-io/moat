@@ -4,9 +4,14 @@ config.base: moat/config/config.yaml
 database.port: "5433"
 workflow.broker_url: redis://localhost:6380/0
 
+# the performance dataset (1,244 users, 12,245 tables) and its mock policy; config.local.small.yaml
+# uses moat/seed_data and the policies in opa/ instead
+database.seed_data_path: moat/seed_data/performance
+bundle_generator.static_rego_file_path: moat/seed_data/performance/opa
+
 # the evaluator starts its own OPA on the evaluated bundle; batches of 500 tables need more than 0.1s
-opa_client.timeout_seconds: "30"
-policy_evaluator.max_workers: "4"
+opa_client.timeout_seconds: "60"
+policy_evaluator.max_workers: "8"
 # every OPA request and response is logged at INFO, hundreds of KB per evaluation
 logger.opa_client_level: "WARNING"
 

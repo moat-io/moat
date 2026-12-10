@@ -25,8 +25,9 @@ RUN mkdir -p /app/moat
 WORKDIR /app/moat
 
 # Install Deps
+# the OPA binary for the image's architecture (amd64 or arm64); the policy evaluator runs it
 RUN apt-get update && apt-get install -y curl libexpat1 && \
-    curl -L -o /usr/local/bin/opa https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static && \
+    curl -L -o /usr/local/bin/opa https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_$(dpkg --print-architecture)_static && \
     chmod 755 /usr/local/bin/opa && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
@@ -53,6 +54,9 @@ COPY version.txt /app/moat/
 
 # Expose the port the app runs on
 EXPOSE 8000
+
+# where the worker writes bundles; owned by appuser so a fresh named volume mounted here is writable
+RUN mkdir -p /opt/moat/bundles && chown appuser:appuser /opt/moat/bundles
 
 # Switch to non-root user
 USER appuser

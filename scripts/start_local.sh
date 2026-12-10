@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tear down and start a fresh local postgres (localhost:5433) and redis (localhost:6380) from
-# docker-compose.local.yaml, separate from the shared stack's containers.
+# docker-compose.local.yaml, separate from the shared stack's containers. Only those two: moat
+# itself runs from the repo with the other scripts (scripts/start_docker.sh runs it in containers).
 #   ./scripts/start_local.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +15,7 @@ COMPOSE="$COMPOSE -p moat_local -f docker-compose.local.yaml"
 
 # -v drops the data too, so every start is empty
 $COMPOSE down -v
-$COMPOSE up -d
+$COMPOSE up -d postgres redis
 
 container=$($ENGINE ps -q --filter "name=moat_local_postgres" | head -1)
 echo "Waiting for postgres..."

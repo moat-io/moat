@@ -5,24 +5,30 @@ from database.src.database_seeder import DatabaseSeeder
 
 @click.command()
 @click.option(
-    "--performance",
+    "--generate-performance",
     "performance_dir",
     default=None,
-    help="Generate the policy evaluator performance dataset (1,244 users, 12,245 tables) into this "
-    "directory and seed it instead of database.seed_data_path. Set "
-    "bundle_generator.static_rego_file_path to <dir>/opa to build bundles with its policy.",
+    help="Write the policy evaluator performance dataset (1,244 users, 12,245 tables and its policy "
+    "under opa/) to this directory instead of seeding, e.g. moat/seed_data/performance. The data "
+    "is deterministic, so regenerating gives the same files.",
 )
-def main(performance_dir: str | None) -> None:
-    db: Database = Database()
-    # echoing tens of thousands of inserts slows the performance seed to a crawl
-    db.connect(echo_statements=performance_dir is None)
-    seed_data_path: str | None = None
+@click.option("--echo", is_flag=True, default=False, help="Echo the SQL statements while seeding")
+def main(performance_dir: str | None, echo: bool) -> None:
+    """Seed the database from database.seed_data_path."""
     if performance_dir:
+        import tempfile
+
         from policy_evaluator.test.mock_bundle import generate, write_seed
 
-        write_seed(performance_dir, generate(f"{performance_dir}/bundle"))
-        seed_data_path = performance_dir
-    DatabaseSeeder(db=db, seed_data_path=seed_data_path).seed()
+        with tempfile.TemporaryDirectory() as bundle_dir:
+            write_seed(performance_dir, generate(bundle_dir))
+        click.echo(f"Wrote the performance dataset to {performance_dir}")
+        return
+
+    db: Database = Database()
+    # echoing tens of thousands of inserts slows the performance seed to a crawl
+    db.connect(echo_statements=echo)
+    DatabaseSeeder(db=db).seed()
 
 
 if __name__ == "__main__":

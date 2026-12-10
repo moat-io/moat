@@ -172,22 +172,42 @@ order by evaluate.id desc;
 
 ## Running locally
 
+The local setup uses the performance dataset by default: 1,244 users, 12,245 tables and its mock
+policy, committed in `moat/seed_data/performance` (regenerate with
+`python moat/src/_scripts/seed_db.py --generate-performance moat/seed_data/performance`). Add
+`--small` to the scripts for the small `moat/seed_data` and the real policies in `opa/`.
+
+**From the repo** (fast to iterate):
 ```bash
 ./scripts/start_local.sh          # fresh postgres (5433) and redis (6380)
 ./scripts/seed_and_view.sh        # migrate, seed, UI on :8000 (leave running)
 ./scripts/start_workflows.sh      # second terminal: celery beat + worker on config.local.yaml
 ```
 
-`config.local.yaml` refreshes the bundle every 30s and, in the same run, evaluates when the
-bundle changed (`when: bundle_change`). Add
-`--performance` to the last two for the 1,244 user / 12,245 table dataset. Other commands:
+**In containers, end to end** (`docker-compose.local.yaml`, `config.local.docker.yaml`):
+```bash
+./scripts/start_docker.sh         # builds the image, starts postgres, redis, moat, worker, scheduler
+./scripts/start_docker.sh logs    # follow the worker and scheduler
+```
+The `moat` container migrates, seeds and serves http://localhost:8000; the worker refreshes the
+bundle every 30s and evaluates policy in the same run when the bundle changed.
+
+Other commands:
 
 ```bash
 export PYTHONPATH=moat/src CONFIG_FILE_PATH=moat/config/config.local.yaml
-python -m cli.src.cli run-workflow --name evaluate_policy --enqueue   # via Celery
-python -m cli.src.cli run-workflow --name refresh_bundle              # in-process
+python -m cli.src.cli run-workflow --name refresh_bundle --enqueue   # via Celery
+python -m cli.src.cli run-workflow --name refresh_bundle             # in-process
 python -m cli.src.cli render-workflow-cronjobs --image ghcr.io/moat-io/moat:dev
 ```
+
+### Verified containerised run (2026-12-10)
+
+| # | Workflow | Steps | Result |
+|---|---|---|---|
+| 1 | `refresh_bundle` | refresh_bundle, evaluate_policy | success: new bundle, 8,020,411 grants inserted (OPA 65s, merge ~14 min on a 4 CPU / 4GB podman VM) |
+| 2 | `refresh_bundle` | refresh_bundle, evaluate_policy | skipped: bundle unchanged, evaluate_policy skipped |
+| 3 | `clean_up_workflow_history` | clean_up_workflow_history | success: deleted 0 runs older than 1 hours |
 
 ### Verified worker-less run (2026-12-08)
 

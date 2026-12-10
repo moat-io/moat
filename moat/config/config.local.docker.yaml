@@ -1,0 +1,38 @@
+# docker-compose.local.yaml: the whole flow in containers, on the performance dataset.
+# Paths are inside the image (/app/moat), so this builds on config.docker.yaml rather than
+# config.local.yaml, whose paths are relative to the repo root.
+config.base: config/config.docker.yaml
+
+database.user: test_user
+database.password: test_password
+database.host: postgres
+database.port: "5432"
+database.database: testdb
+database.seed_data_path: /app/moat/seed_data/performance
+bundle_generator.static_rego_file_path: /app/moat/seed_data/performance/opa
+bundler.bundle_directory: /opt/moat/bundles
+
+workflow.broker_url: redis://redis:6379/0
+# no mock event API in this stack, so events go to the log
+event_logger.type: default
+
+opa_client.timeout_seconds: "60"
+policy_evaluator.max_workers: "8"
+logger.opa_client_level: "WARNING"
+workflow.history_retention_hours: "1"
+
+workflow.workflows:
+  refresh_bundle:
+    trigger: {type: interval, interval_s: 30}
+    steps:
+      - action: refresh_bundle
+      - action: evaluate_policy
+        when: bundle_change
+  clean_up_bundles:
+    trigger: {type: cron, cron: "0 * * * *"}
+    steps:
+      - action: clean_up_bundles
+  clean_up_workflow_history:
+    trigger: {type: cron, cron: "*/5 * * * *"}
+    steps:
+      - action: clean_up_workflow_history
