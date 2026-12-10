@@ -8,9 +8,8 @@ class AdapterBase:
     CONTRACT_VERSION: int = 1
     COLUMN_MODE: ColumnMode = ColumnMode.NONE
 
-    def __init__(self, platform: str, config=None) -> None:
+    def __init__(self, platform: str) -> None:
         self.platform: str = platform
-        self.config = config
 
     def connect(self) -> None:
         """Open target-system resources before a sync."""

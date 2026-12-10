@@ -18,7 +18,7 @@ class AdapterFactory:
         return classes
 
     @staticmethod
-    def create_by_name(adapter_name: str, platform: str, config=None) -> AdapterBase:
+    def create_by_name(adapter_name: str, platform: str) -> AdapterBase:
         matches: list[type] = [
             cls
             for cls in AdapterFactory._subclasses(AdapterBase)
@@ -52,4 +52,4 @@ class AdapterFactory:
             )
 
         logger.debug(f"Creating adapter {adapter_name!r} for {platform!r}")
-        return adapter_class(platform=platform, config=config)
+        return adapter_class(platform=platform)

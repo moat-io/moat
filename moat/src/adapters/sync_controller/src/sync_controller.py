@@ -75,10 +75,12 @@ class SyncController:
     def sync(self, platform: str, dry_run: bool | None = None) -> str:
         config: SyncControllerConfig = SyncControllerConfig.load_by_platform(platform)
         if not config.type:
-            raise ValueError(f"adapter.{platform}.type must name an installed adapter")
+            raise ValueError(
+                f"sync_controller.{platform}.type must name an installed adapter"
+            )
         self._validate_role_prefix(config.role_prefix)
         adapter = AdapterFactory.create_by_name(
-            adapter_name=config.type, platform=platform, config=config
+            adapter_name=config.type, platform=platform
         )
         is_dry_run: bool = config.dry_run if dry_run is None else dry_run
 

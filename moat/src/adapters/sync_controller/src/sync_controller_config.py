@@ -2,7 +2,7 @@ from app_config import AppConfigModelBase
 
 
 class SyncControllerConfig(AppConfigModelBase):
-    CONFIG_PREFIX: str = "adapter"
+    CONFIG_PREFIX: str = "sync_controller"
 
     type: str | None = None
     role_prefix: str = "moat_"

@@ -63,16 +63,19 @@ are withheld.
 
 ### Adapter-specific settings
 
-The synchronizer passes a `SyncControllerConfig` containing the adapter type,
-`role_prefix`, and `dry_run`. An adapter can load its own connection settings
-from the same `adapter.<platform>` config prefix using an adapter-specific
-`AppConfigModelBase` subclass.
+The synchronizer loads its settings from `sync_controller.<platform>`, including
+the adapter type, `role_prefix`, and `dry_run`. An adapter loads its own
+connection settings from `adapter.<platform>` using an adapter-specific
+`AppConfigModelBase` subclass. Keeping these prefixes separate lets the
+controller and plugin own their configuration independently. The factory passes
+only `platform` to the adapter constructor; the adapter is responsible for
+loading and validating its own settings.
 
 ```yaml
-adapter.reporting_db.type: postgres
-adapter.reporting_db.role_prefix: moat_
-adapter.reporting_db.dry_run: true
-# The installed adapter may define additional keys under this prefix.
+sync_controller.reporting_db.type: postgres
+sync_controller.reporting_db.role_prefix: moat_
+sync_controller.reporting_db.dry_run: true
+# The installed adapter defines its connection settings under this prefix.
 adapter.reporting_db.host: postgres.example.net
 adapter.reporting_db.port: 5432
 adapter.reporting_db.database: analytics
@@ -94,7 +97,7 @@ cli.py sync-access --platform reporting_db
 ```
 
 `--dry-run` reports changes without applying them. Without that option, the
-configured `adapter.<platform>.dry_run` value is used.
+configured `sync_controller.<platform>.dry_run` value is used.
 
 The same action can be scheduled in a workflow after evaluation:
 

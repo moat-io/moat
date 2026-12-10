@@ -1,6 +1,7 @@
 from unittest.mock import Mock, patch
 
 import pytest
+from adapters.adapter_factory import AdapterFactory
 from adapters.models import AccessState, ChangeType, ColumnMode, Grant, Membership
 from adapters.sync_controller import SyncController, SyncControllerConfig
 
@@ -215,6 +216,9 @@ def test_sync_dry_run_never_applies_changes():
         event_logger = Mock()
         summary = SyncController(FakeDatabase(), event_logger).sync("sales")
         assert "planned" in summary
+        AdapterFactory.create_by_name.assert_called_once_with(
+            adapter_name="fake", platform="sales"
+        )
         adapter.apply.assert_not_called()
         adapter.close.assert_called_once_with()
         event_logger.log_event.assert_called()
@@ -241,3 +245,13 @@ def test_sync_apply_failure_is_reported_and_propagated():
     finally:
         for item in reversed(patches):
             item.stop()
+
+
+def test_sync_requires_adapter_type_in_sync_controller_config():
+    config = SyncControllerConfig()
+    with patch.object(SyncControllerConfig, "load_by_platform", return_value=config):
+        with pytest.raises(
+            ValueError,
+            match=r"sync_controller\.sales\.type must name an installed adapter",
+        ):
+            SyncController().sync("sales")

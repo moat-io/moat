@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 import pytest
 from adapters.adapter_base import AdapterBase
 from adapters.adapter_factory import AdapterFactory
+from app_config import AppConfigModelBase
 
 
 class BuiltinAdapter(AdapterBase):
@@ -16,17 +17,32 @@ def test_factory_creates_loaded_subclass():
 
 
 def test_factory_loads_entry_point():
+    class PluginConfig(AppConfigModelBase):
+        host: str = ""
+
+    class TestPlugin(AdapterBase):
+        ADAPTER_NAME = "test-plugin"
+
+        def __init__(self, platform):
+            super().__init__(platform)
+            self.config = PluginConfig.load(config_prefix=f"adapter.{platform}")
+
     plugin = Mock()
-    plugin.load.side_effect = lambda: type(
-        "TestPlugin", (AdapterBase,), {"ADAPTER_NAME": "test-plugin"}
-    )
+    plugin.load.return_value = TestPlugin
     with patch(
         "adapters.adapter_factory.src.adapter_factory.entry_points",
         return_value=[plugin],
     ):
-        adapter = AdapterFactory.create_by_name("test-plugin", "sales", config={"x": 1})
+        with patch.object(AdapterFactory, "_subclasses", return_value=[]):
+            with patch.object(
+                AppConfigModelBase,
+                "_load_yaml_file",
+                return_value={"adapter.sales.host": "sales.example.net"},
+            ):
+                adapter = AdapterFactory.create_by_name("test-plugin", "sales")
     assert isinstance(adapter, AdapterBase)
-    assert adapter.config == {"x": 1}
+    assert adapter.platform == "sales"
+    assert adapter.config.host == "sales.example.net"
     plugin.load.assert_called_once_with()
 
 
