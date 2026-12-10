@@ -375,6 +375,23 @@ OPA serving Trino room for its own requests.
 The OPA API path for the batch endpoint used by the policy evaluator's
 `FilterTables` requests.
 
+## `policy_evaluator.evaluate_columns`
+* Type: `boolean`
+* Default: `false`
+* Example: `true`
+
+When enabled, also evaluates column masking decisions and stores allowed column
+ACL rows for column-capable access-control adapters. Unevaluated ingested
+columns are withheld by the synchronizer.
+
+## `policy_evaluator.opa_column_mask_batch_path`
+* Type: `path`
+* Default: `/v1/data/moat/trino/batchcolumnmask`
+* Example: `/v1/data/moat/trino/batchcolumnmask`
+
+The OPA API path for the column-mask batch endpoint used when
+`policy_evaluator.evaluate_columns` is enabled.
+
 ## `policy_evaluator.platform`
 * Type: `string`
 * Default: `trino`

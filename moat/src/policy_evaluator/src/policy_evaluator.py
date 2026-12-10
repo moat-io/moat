@@ -18,7 +18,6 @@ from repositories import (
     ResourceRepository,
 )
 from services.bundle import BundleService
-
 from .local_opa import run_opa
 from .policy_evaluator_config import PolicyEvaluatorConfig
 
@@ -27,6 +26,7 @@ logger: Logger = get_logger("policy_evaluator")
 # FilterTables is a table level Trino operation, so only table resources are evaluated
 TABLE_OBJECT_TYPE: str = "table"
 FILTER_TABLES_ACTION: str = "FilterTables"
+COLUMN_ACCESS_ACTION: str = "SelectFromColumns"
 MAX_SELF_CHECK_EXAMPLES: int = 10
 
 _REGO_TOKEN_PATTERN = re.compile(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`|#[^\n]*')
@@ -156,7 +156,9 @@ class PolicyEvaluator:
     @staticmethod
     def _chunk(items: list, batch_size: int) -> Iterator[list]:
         if batch_size <= 0:
-            raise ValueError(f"policy_evaluator.batch_size must be > 0, got {batch_size}")
+            raise ValueError(
+                f"policy_evaluator.batch_size must be > 0, got {batch_size}"
+            )
         for start in range(0, len(items), batch_size):
             yield items[start : start + batch_size]
 
@@ -218,11 +220,20 @@ class PolicyEvaluator:
                 fq_names=fq_names,
                 tables=tables,
             )
+            column_grants: list[Tuple[str, str]] = (
+                self._evaluate_column_grants(
+                    principals=platform_data.get("principals") or {},
+                    data_objects=platform_data.get("data_objects") or {},
+                    rego_texts=rego_texts,
+                    fq_names=fq_names,
+                    table_grants=grants,
+                )
+                if self.config.evaluate_columns
+                else []
+            )
 
         started: float = time.monotonic()
-        bundle_ref = OpaBundleDbo(
-            e_tag=bundle_e_tag, policy_hash=bundle_policy_hash
-        )
+        bundle_ref = OpaBundleDbo(e_tag=bundle_e_tag, policy_hash=bundle_policy_hash)
         with database.Session.begin() as session:
             counts = PolicyEvaluatorResultRepository.merge_results(
                 session=session,
@@ -231,10 +242,20 @@ class PolicyEvaluator:
                 grants=grants,
                 opa_bundle=bundle_ref,
             )
+            column_counts = PolicyEvaluatorResultRepository.merge_results(
+                session=session,
+                platform=self.config.platform,
+                action=COLUMN_ACCESS_ACTION,
+                grants=column_grants,
+                opa_bundle=bundle_ref,
+            )
 
         summary: str = (
-            f"bundle {bundle_e_tag}: {len(grants)} grants "
-            f"(inserted={counts.inserted}, reactivated={counts.reactivated}, deactivated={counts.deactivated})"
+            f"bundle {bundle_e_tag}: {len(grants)} table grants and "
+            f"{len(column_grants)} column grants "
+            f"(table inserted={counts.inserted}, reactivated={counts.reactivated}, "
+            f"deactivated={counts.deactivated}; column inserted={column_counts.inserted}, "
+            f"reactivated={column_counts.reactivated}, deactivated={column_counts.deactivated})"
         )
         logger.info(
             f"Policy evaluation complete for {summary}, merged in {time.monotonic() - started:.1f}s"
@@ -319,9 +340,7 @@ class PolicyEvaluator:
             if not isinstance(principal.get("groups"), list)
         ]
         if missing_groups:
-            raise ValueError(
-                f"Principals without a groups list: {missing_groups[:10]}"
-            )
+            raise ValueError(f"Principals without a groups list: {missing_groups[:10]}")
 
         missing_from_db: list[str] = sorted(principals.keys() - fq_names.keys())
         if missing_from_db:
@@ -330,7 +349,9 @@ class PolicyEvaluator:
                 f"e.g. {missing_from_db[:10]}"
             )
         return {
-            name: principal for name, principal in principals.items() if name in fq_names
+            name: principal
+            for name, principal in principals.items()
+            if name in fq_names
         }
 
     def _evaluate_grants(
@@ -400,6 +421,107 @@ class PolicyEvaluator:
                 grants.extend((fq_names[user], table) for table in allowed_tables)
         return grants
 
+    def _evaluate_column_grants(
+        self,
+        principals: dict,
+        data_objects: dict,
+        rego_texts: list[str],
+        fq_names: dict[str, str],
+        table_grants: list[Tuple[str, str]],
+    ) -> list[Tuple[str, str]]:
+        """Store unmasked ingested columns for principals with table access."""
+        users: dict[str, dict] = self._load_users(principals, fq_names)
+        fq_to_user: dict[str, str] = {
+            fq_name: user_name
+            for user_name, fq_name in fq_names.items()
+            if user_name in users
+        }
+        tables_by_user: dict[str, set[str]] = {}
+        for principal_fq_name, table in table_grants:
+            user_name: str | None = fq_to_user.get(principal_fq_name)
+            if user_name is not None:
+                tables_by_user.setdefault(user_name, set()).add(table)
+
+        literals: set[str] = collect_literals(rego_texts)
+        special_users: set[str] = {
+            user.strip()
+            for user in self.config.special_users.split(",")
+            if user.strip()
+        }
+        if self.config.group_profiles:
+            user_profiles: list[Profile] = group(
+                users,
+                lambda name, principal: (
+                    f"special:{name}"
+                    if name in special_users
+                    else user_key(name, principal, literals)
+                ),
+            )
+        else:
+            user_profiles = [Profile(members=[name]) for name in sorted(users)]
+
+        evaluated_users: list[str] = []
+        requested_by_user: dict[str, set[str]] = {}
+        for profile in user_profiles:
+            representative_tables = tables_by_user.get(profile.representative, set())
+            if not representative_tables:
+                continue
+            profile_users = [profile.representative]
+            if profile.sample:
+                profile_users.append(profile.sample)
+            for user_name in profile_users:
+                evaluated_users.append(user_name)
+                requested: set[str] = set()
+                for table in representative_tables:
+                    data_object = data_objects.get(table) or {}
+                    table_parts = self._split_fq_name(table)
+                    if table_parts is None:
+                        continue
+                    for column_name in data_object.get("columns") or {}:
+                        requested.add(f"{table}.{column_name}")
+                requested_by_user[user_name] = requested
+
+        masked_by_user = self._query_opa_column_masks(
+            requested_by_user=requested_by_user,
+            users=evaluated_users,
+        )
+        allowed_by_user: dict[str, set[str]] = {
+            user_name: requested - masked_by_user.get(user_name, set())
+            for user_name, requested in requested_by_user.items()
+        }
+        failures: list[str] = [
+            f"user '{profile.sample}' differs from '{profile.representative}' on column decisions"
+            for profile in user_profiles
+            if profile.sample
+            and profile.representative in allowed_by_user
+            and allowed_by_user.get(profile.sample, set())
+            != allowed_by_user[profile.representative]
+        ]
+        if failures:
+            raise SelfCheckError(
+                f"Column self-check failed for {len(failures)} profiles, e.g. "
+                f"{'; '.join(failures[:MAX_SELF_CHECK_EXAMPLES])}. The policy depends "
+                f"on something grouping ignores; set policy_evaluator.group_profiles: "
+                f'"false" to evaluate every user separately'
+            )
+
+        grants: list[Tuple[str, str]] = []
+        for profile in user_profiles:
+            representative_allowed = allowed_by_user.get(profile.representative, set())
+            for user_name in profile.members:
+                if user_name not in fq_names:
+                    continue
+                grants.extend(
+                    (fq_names[user_name], column)
+                    for column in sorted(representative_allowed)
+                )
+        logger.info(
+            f"Evaluated {sum(map(len, requested_by_user.values())):,} column decisions "
+            f"for {len(evaluated_users):,} representative and sample users; "
+            f"{len(grants):,} allowed columns"
+        )
+        return grants
+
     @staticmethod
     def _evaluated_members(profiles: list[Profile]) -> list[str]:
         return [profile.representative for profile in profiles] + [
@@ -431,6 +553,41 @@ class PolicyEvaluator:
                 allowed[user].update(batch[index] for index in indices)
         return allowed
 
+    def _query_opa_column_masks(
+        self,
+        requested_by_user: dict[str, set[str]],
+        users: list[str],
+    ) -> dict[str, set[str]]:
+        masked: dict[str, set[str]] = {user: set() for user in users}
+        jobs: list[Tuple[str, list[str]]] = []
+        for user in users:
+            columns = sorted(requested_by_user.get(user, set()))
+            jobs.extend(
+                (user, batch) for batch in self._chunk(columns, self.config.batch_size)
+            )
+        if not jobs:
+            return masked
+
+        def run(job: Tuple[str, list[str]]) -> set[str]:
+            user, batch = job
+            column_tuples: list[tuple[str, str, str, str]] = []
+            for fq_name in batch:
+                parts = fq_name.split(".")
+                if len(parts) != 4:
+                    raise ValueError(f"Invalid column resource name {fq_name!r}")
+                column_tuples.append((parts[0], parts[1], parts[2], parts[3]))
+            indices = self.opa_client.column_masks_batch(
+                username=user,
+                columns=column_tuples,
+                path=self.config.opa_column_mask_batch_path,
+            )
+            return {batch[index] for index in indices}
+
+        with ThreadPoolExecutor(max_workers=self.config.max_workers) as executor:
+            for (user, _), masked_columns in zip(jobs, executor.map(run, jobs)):
+                masked[user].update(masked_columns)
+        return masked
+
     @staticmethod
     def _self_check(
         user_profiles: list[Profile],
@@ -442,7 +599,8 @@ class PolicyEvaluator:
         failures: list[str] = [
             f"user '{profile.sample}' differs from '{profile.representative}'"
             for profile in user_profiles
-            if profile.sample and allowed[profile.sample] != allowed[profile.representative]
+            if profile.sample
+            and allowed[profile.sample] != allowed[profile.representative]
         ]
         for profile in table_profiles:
             if not profile.sample:

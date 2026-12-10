@@ -91,6 +91,61 @@ def test_get_all_with_search_and_pagination(database_empty: Database) -> None:
         ).delete(synchronize_session=False)
 
 
+def test_get_active_grants_by_platform_streams_only_active_platform_rows(
+    database_empty: Database,
+) -> None:
+    platform = "streaming-acl-test"
+    with database_empty.Session.begin() as session:
+        rows = [
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.b",
+                resource_fq_name="cat.sch.table",
+                platform=platform,
+                action="FilterTables",
+                active=True,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.table.col",
+                platform=platform,
+                action="SelectFromColumns",
+                active=True,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.other",
+                platform=platform,
+                action="FilterTables",
+                active=False,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.table",
+                platform="another-streaming-acl-test",
+                action="FilterTables",
+                active=True,
+            ),
+        ]
+        session.add_all(rows)
+
+    with database_empty.Session() as session:
+        grants = PolicyEvaluatorResultRepository.get_active_grants_by_platform(
+            session=session, platform=platform
+        )
+        assert iter(grants) is grants
+        assert list(grants) == [
+            ("user.a", "cat.sch.table.col", "SelectFromColumns"),
+            ("user.b", "cat.sch.table", "FilterTables"),
+        ]
+
+    with database_empty.Session.begin() as session:
+        session.query(PolicyEvaluatorResultDbo).filter(
+            PolicyEvaluatorResultDbo.platform.in_(
+                [platform, "another-streaming-acl-test"]
+            )
+        ).delete(synchronize_session=False)
+
+
 def test_merge_results_inserts_deactivates_and_reactivates(
     database_empty: Database,
 ) -> None:
@@ -112,7 +167,11 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             grants=[("user.alice", "cat.sch.t1"), ("user.alice", "cat.sch.t2")],
             opa_bundle=bundle_1,
         )
-        assert (counts_1.inserted, counts_1.reactivated, counts_1.deactivated) == (2, 0, 0)
+        assert (counts_1.inserted, counts_1.reactivated, counts_1.deactivated) == (
+            2,
+            0,
+            0,
+        )
 
         old_ts = datetime.now(timezone.utc) - timedelta(days=2)
         for row in (
@@ -131,7 +190,11 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             grants=[("user.alice", "cat.sch.t1")],
             opa_bundle=bundle_2,
         )
-        assert (counts_2.inserted, counts_2.reactivated, counts_2.deactivated) == (0, 0, 1)
+        assert (counts_2.inserted, counts_2.reactivated, counts_2.deactivated) == (
+            0,
+            0,
+            1,
+        )
         t2_row = (
             session.query(PolicyEvaluatorResultDbo)
             .filter_by(platform=platform, resource_fq_name="cat.sch.t2")
@@ -155,7 +218,11 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             ],
             opa_bundle=bundle_3,
         )
-        assert (counts_3.inserted, counts_3.reactivated, counts_3.deactivated) == (1, 1, 0)
+        assert (counts_3.inserted, counts_3.reactivated, counts_3.deactivated) == (
+            1,
+            1,
+            0,
+        )
         t2_row = (
             session.query(PolicyEvaluatorResultDbo)
             .filter_by(platform=platform, resource_fq_name="cat.sch.t2")

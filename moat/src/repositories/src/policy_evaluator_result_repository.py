@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Tuple
+from typing import Iterator, Tuple
 
-from models import OpaBundleDbo, PolicyEvaluatorResultDbo
 from sqlalchemy import (
     Column,
     MetaData,
@@ -23,6 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Query
 
+from models import OpaBundleDbo, PolicyEvaluatorResultDbo
 from .repository_base import RepositoryBase
 
 
@@ -34,6 +34,31 @@ class MergeResultCounts:
 
 
 class PolicyEvaluatorResultRepository(RepositoryBase):
+
+    @staticmethod
+    def get_active_grants_by_platform(
+        session, platform: str
+    ) -> Iterator[Tuple[str, str, str]]:
+        """Stream active (principal, resource, action) grants in stable order."""
+        rows = (
+            session.query(
+                PolicyEvaluatorResultDbo.principal_fq_name,
+                PolicyEvaluatorResultDbo.resource_fq_name,
+                PolicyEvaluatorResultDbo.action,
+            )
+            .filter(
+                PolicyEvaluatorResultDbo.platform == platform,
+                PolicyEvaluatorResultDbo.active == True,
+            )
+            .order_by(
+                PolicyEvaluatorResultDbo.principal_fq_name,
+                PolicyEvaluatorResultDbo.resource_fq_name,
+                PolicyEvaluatorResultDbo.action,
+            )
+            .yield_per(1000)
+        )
+        for principal_fq_name, resource_fq_name, action in rows:
+            yield principal_fq_name, resource_fq_name, action
 
     @staticmethod
     def get_all_with_search_and_pagination(
@@ -210,7 +235,14 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
                 insert(results)
                 .execution_options(preserve_rowcount=True)
                 .from_select(
-                    ["principal_fq_name", "resource_fq_name", "platform", "action", "active", *bundle],
+                    [
+                        "principal_fq_name",
+                        "resource_fq_name",
+                        "platform",
+                        "action",
+                        "active",
+                        *bundle,
+                    ],
                     select(
                         staged.c.principal_fq_name,
                         staged.c.resource_fq_name,
@@ -225,6 +257,8 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
             return counts
         finally:
             if is_mysql:
-                connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
+                connection.execute(
+                    text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}")
+                )
             else:
                 staged.drop(connection, checkfirst=True)

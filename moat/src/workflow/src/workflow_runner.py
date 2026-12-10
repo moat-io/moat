@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from adapters import SyncController
 from app_logger import Logger, get_logger
 from database import Database
 from events import EventLogger
@@ -10,7 +11,6 @@ from models import ObjectTypeEnum, OpaBundleDbo
 from policy_evaluator import PolicyEvaluator
 from repositories import BundleRepository, WorkflowExecutionRepository
 from services.bundle import BundleService
-
 from .celery_app import RUN_TASK_NAME, celery_app, to_crontab
 from .workflow_config import WorkflowConfig
 
@@ -67,12 +67,19 @@ class WorkflowRunner:
             "clean_up_bundles": self._clean_up_bundles,
             "clean_up_workflow_history": self._clean_up_workflow_history,
             "evaluate_policy": lambda: StepResult(result=PolicyEvaluator().evaluate()),
+            "sync_access": self._sync_access,
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
         self.workflows: dict = (
             self.config.workflows if self.config.workflows is not None else {}
         )
         self.validate()
+
+    def _sync_access(self, platform: str, dry_run: bool | None = None) -> StepResult:
+        result: str = SyncController(
+            database=self.database, event_logger=self.event_logger
+        ).sync(platform=platform, dry_run=dry_run)
+        return StepResult(result=result)
 
     def validate(self) -> None:
         # fail at startup rather than mid-run on a typo in config
@@ -94,7 +101,10 @@ class WorkflowRunner:
             if not isinstance(workflow, dict):
                 raise ValueError(f"Workflow {name!r}: definition must be a mapping")
             trigger = workflow.get("trigger")
-            if not isinstance(trigger, dict) or trigger.get("type") not in TRIGGER_TYPES:
+            if (
+                not isinstance(trigger, dict)
+                or trigger.get("type") not in TRIGGER_TYPES
+            ):
                 raise ValueError(
                     f"Workflow {name!r}: trigger type must be one of {TRIGGER_TYPES}"
                 )
@@ -138,7 +148,9 @@ class WorkflowRunner:
                     raise ValueError(
                         f"Workflow {name!r}: unknown action {step.get('action')!r}, expected one of {list(self.actions)}"
                     )
-                if step.get("args") is not None and not isinstance(step.get("args"), dict):
+                if step.get("args") is not None and not isinstance(
+                    step.get("args"), dict
+                ):
                     raise ValueError(
                         f"Workflow {name!r}: step {step['action']!r} args must be a mapping"
                     )
@@ -200,7 +212,9 @@ class WorkflowRunner:
                 session=session, execution_id=execution_id, **values
             )
 
-    def _create_step(self, execution_id: int, step_index: int, action: str, **values) -> int:
+    def _create_step(
+        self, execution_id: int, step_index: int, action: str, **values
+    ) -> int:
         with self.database.Session.begin() as session:
             step = WorkflowExecutionRepository.create_step_execution(
                 session=session,
@@ -356,9 +370,7 @@ class WorkflowRunner:
                 started_at=datetime.now(timezone.utc),
             )
             try:
-                logger.info(
-                    f"Workflow {name}: running step {index} ({step['action']})"
-                )
+                logger.info(f"Workflow {name}: running step {index} ({step['action']})")
                 returned = self.actions[step["action"]](**(step.get("args") or {}))
                 # anything other than a StepResult (e.g. an ingestion's return value) carries nothing to record
                 outcome = returned if isinstance(returned, StepResult) else None
@@ -443,7 +455,9 @@ class WorkflowRunner:
                 session=session, cutoff=cutoff
             )
         logger.info(f"Deleted {deleted_count} workflow runs older than {hours} hours")
-        return StepResult(result=f"deleted {deleted_count} runs older than {hours} hours")
+        return StepResult(
+            result=f"deleted {deleted_count} runs older than {hours} hours"
+        )
 
     def _enqueue_downstream(self, name: str, execution_id: int) -> None:
         """Queue workflows triggered by this one succeeding, so a run in any process (e.g. a kubernetes Job) hands on to celery."""
