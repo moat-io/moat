@@ -29,12 +29,20 @@ def test_graph_links_triggers_bundle_change_and_success_chains() -> None:
         ("evaluate", "notify", "success"),
     }
     layers = {n.id: n.layer for n in graph.nodes}
-    assert [layers[i] for i in ["trigger:refresh", "refresh", "event:bundle_change", "evaluate", "notify"]] == [0, 1, 2, 3, 4]
+    assert [layers[i] for i in ["trigger:refresh", "refresh", "event:bundle_change", "evaluate", "notify"]] == [
+        0,
+        1,
+        2,
+        3,
+        4,
+    ]
     assert {n.id: n.status for n in graph.nodes}["refresh"] == "skipped"
 
 
-def test_graph_terminates_on_a_bundle_change_loop() -> None:
-    # a refresh triggered by bundle_change would loop; layering must still finish
+def test_graph_terminates_and_compacts_layers_on_a_bundle_change_loop() -> None:
+    # a refresh triggered by bundle_change loops; layering must terminate and compact to start at column 0
     graph = build_graph([_definition("loop", {"type": "bundle_change"}, ["refresh_bundle"])])
     assert len(graph.nodes) == 2
+    assert sorted(node.layer for node in graph.nodes) == [0, 1]
+    assert min(node.x for node in graph.nodes) == 20
     assert graph.width > 0 and graph.height > 0

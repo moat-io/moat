@@ -105,6 +105,8 @@ The following Kubernetes manifest templates are provided in the `/kubernetes` di
 
 - **`resource-ingestion-cronjob.yaml`**: CronJob that runs hourly to ingest resources (databases/tables/columns) from Trino using the DBAPI connector.
 
+- **`redis.yaml`**: Redis deployment and service (`moat-redis`) used as the Celery workflow broker.
+
 
 
 ### Deployment Steps
@@ -126,6 +128,7 @@ kubectl apply -f kubernetes/namespace.yaml
 kubectl apply -f kubernetes/secret.yaml
 kubectl apply -f kubernetes/configmap.yaml
 kubectl apply -f kubernetes/trino-policy-configmap.yaml
+kubectl apply -f kubernetes/redis.yaml
 kubectl apply -f kubernetes/deployment.yaml
 kubectl apply -f kubernetes/service.yaml
 kubectl apply -f kubernetes/principal-ingestion-cronjob.yaml

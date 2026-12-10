@@ -17,7 +17,14 @@ COMPOSE="$COMPOSE -p moat_local -f docker-compose.performance.yaml"
 $COMPOSE down -v
 $COMPOSE up -d postgres redis
 
-container=$($ENGINE ps -q --filter "name=moat_local_postgres" | head -1)
+container=$($ENGINE ps -q --filter "label=com.docker.compose.project=moat_local" --filter "label=com.docker.compose.service=postgres" | head -1)
+if [ -z "$container" ]; then
+  container=$($ENGINE ps --format '{{.ID}} {{.Names}}' | awk '$2 ~ /^moat_local[-_]postgres/ {print $1; exit}')
+fi
+if [ -z "$container" ]; then
+  echo "Could not find moat_local postgres container" >&2
+  exit 1
+fi
 echo "Waiting for postgres..."
 for _ in $(seq 1 60); do
   if $ENGINE exec "$container" pg_isready -U test_user -d testdb >/dev/null 2>&1; then

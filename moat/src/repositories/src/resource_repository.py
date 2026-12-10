@@ -38,6 +38,22 @@ class ResourceRepository(RepositoryBase):
         return query.count(), query.all()
 
     @staticmethod
+    def get_active_fq_names_by_platform_and_object_type(
+        session, platform: str, object_type: str
+    ) -> list[str]:
+        rows = (
+            session.query(ResourceDbo.fq_name)
+            .filter(
+                ResourceDbo.platform == platform,
+                ResourceDbo.object_type == object_type,
+                ResourceDbo.active == True,
+            )
+            .order_by(ResourceDbo.fq_name)
+            .all()
+        )
+        return [fq_name for (fq_name,) in rows]
+
+    @staticmethod
     def _get_filtered_query(
         session,
         search_term: str = "",

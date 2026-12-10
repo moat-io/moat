@@ -1,5 +1,6 @@
 import contextlib
 import json
+import os
 import re
 import tarfile
 import time
@@ -28,6 +29,8 @@ TABLE_OBJECT_TYPE: str = "table"
 FILTER_TABLES_ACTION: str = "FilterTables"
 MAX_SELF_CHECK_EXAMPLES: int = 10
 
+_REGO_TOKEN_PATTERN = re.compile(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`|#[^\n]*')
+
 
 class SelfCheckError(Exception):
     """A sampled profile member got a different decision from its representative."""
@@ -45,15 +48,31 @@ class Profile:
         return self.members[0]
 
 
+def _strip_rego_comments(text: str) -> str:
+    """Remove `#` line comments without touching `#` inside quoted or raw strings."""
+    return _REGO_TOKEN_PATTERN.sub(
+        lambda m: "" if m.group(0).startswith("#") else m.group(0), text
+    )
+
+
+def _unescape_rego_quoted(quoted: str) -> str:
+    try:
+        return json.loads(f'"{quoted}"')
+    except json.JSONDecodeError:
+        return quoted
+
+
 def collect_literals(rego_texts: list[str]) -> set[str]:
-    """Every quoted or raw string in the policy, lowercased."""
-    return {
-        literal.lower()
-        for text in rego_texts
-        for quoted, raw in re.findall(r'"((?:[^"\\]|\\.)*)"|`([^`]*)`', text)
-        for literal in (quoted, raw)
-        if literal
-    }
+    """Every quoted or raw string in the policy (ignoring `#` comments), lowercased."""
+    literals: set[str] = set()
+    for text in rego_texts:
+        for match in _REGO_TOKEN_PATTERN.finditer(text):
+            quoted, raw = match.group(1), match.group(2)
+            if quoted:
+                literals.add(_unescape_rego_quoted(quoted).lower())
+            elif raw:
+                literals.add(raw.lower())
+    return literals
 
 
 def fast_path_users(rego_texts: list[str]) -> set[str]:
@@ -61,7 +80,9 @@ def fast_path_users(rego_texts: list[str]) -> set[str]:
     return {
         name
         for text in rego_texts
-        for match in re.finditer(r"allowed_principals\s*:?=\s*\{([^}]*)\}", text)
+        for match in re.finditer(
+            r"allowed_principals\s*:?=\s*\{([^}]*)\}", _strip_rego_comments(text)
+        )
         for name in re.findall(r'"([^"]*)"', match.group(1))
     }
 
@@ -71,7 +92,10 @@ def canonical(value):
     if isinstance(value, dict):
         return {key: canonical(item) for key, item in value.items()}
     if isinstance(value, list):
-        return sorted((canonical(item) for item in value), key=lambda item: json.dumps(item, sort_keys=True))
+        return sorted(
+            (canonical(item) for item in value),
+            key=lambda item: json.dumps(item, sort_keys=True),
+        )
     return value
 
 
@@ -150,6 +174,8 @@ class PolicyEvaluator:
 
     @staticmethod
     def _chunk(items: list, batch_size: int) -> Iterator[list]:
+        if batch_size <= 0:
+            raise ValueError(f"policy_evaluator.batch_size must be > 0, got {batch_size}")
         for start in range(0, len(items), batch_size):
             yield items[start : start + batch_size]
 
@@ -163,53 +189,75 @@ class PolicyEvaluator:
 
     def evaluate(self) -> str:
         """Evaluates and merges the results; returns a summary naming the evaluated bundle."""
+        if self.config.batch_size <= 0:
+            raise ValueError(
+                f"policy_evaluator.batch_size must be > 0, got {self.config.batch_size}"
+            )
+        if self.config.max_workers <= 0:
+            raise ValueError(
+                f"policy_evaluator.max_workers must be > 0, got {self.config.max_workers}"
+            )
         logger.info(
             f"Starting policy evaluation for platform '{self.config.platform}' "
             f"with batch size {self.config.batch_size}"
         )
         database: Database = self._get_database()
 
+        # Read metadata in a short transaction so no DB connection sits idle-in-transaction
+        # while starting OPA and evaluating batch HTTP requests.
         with database.Session.begin() as session:
             opa_bundle, platform_data, rego_texts = self._load_bundle(session=session)
+            bundle_path: str = opa_bundle.bundle_path
+            bundle_e_tag: str = opa_bundle.e_tag
+            bundle_policy_hash: str = opa_bundle.policy_hash
             fq_names: dict[str, str] = PrincipalRepository.get_fq_names_by_user_name(
                 session=session
             )
-            _, resources = ResourceRepository.get_all_by_platform(
-                session=session, platform=self.config.platform
+            active_table_names: list[str] = (
+                ResourceRepository.get_active_fq_names_by_platform_and_object_type(
+                    session=session,
+                    platform=self.config.platform,
+                    object_type=TABLE_OBJECT_TYPE,
+                )
             )
             tables: list[str] = [
-                resource.fq_name
-                for resource in resources
-                if resource.object_type == TABLE_OBJECT_TYPE
-                and self._split_fq_name(resource.fq_name) is not None
+                fq_name
+                for fq_name in active_table_names
+                if self._split_fq_name(fq_name) is not None
             ]
-            logger.info(f"Evaluating against bundle '{opa_bundle.e_tag}'")
+            session.expunge(opa_bundle)
 
-            with self._opa(opa_bundle.bundle_path):
-                grants: list[Tuple[str, str]] = self._evaluate_grants(
-                    principals=platform_data["principals"],
-                    data_objects=platform_data.get("data_objects") or {},
-                    rego_texts=rego_texts,
-                    fq_names=fq_names,
-                    tables=tables,
-                )
+        logger.info(f"Evaluating against bundle '{bundle_e_tag}'")
 
-            started: float = time.monotonic()
+        with self._opa(bundle_path):
+            grants: list[Tuple[str, str]] = self._evaluate_grants(
+                principals=platform_data.get("principals") or {},
+                data_objects=platform_data.get("data_objects") or {},
+                rego_texts=rego_texts,
+                fq_names=fq_names,
+                tables=tables,
+            )
+
+        started: float = time.monotonic()
+        bundle_ref = OpaBundleDbo(
+            e_tag=bundle_e_tag, policy_hash=bundle_policy_hash
+        )
+        with database.Session.begin() as session:
             counts = PolicyEvaluatorResultRepository.merge_results(
                 session=session,
                 platform=self.config.platform,
                 action=FILTER_TABLES_ACTION,
                 grants=grants,
-                opa_bundle=opa_bundle,
+                opa_bundle=bundle_ref,
             )
-            # before the commit expires opa_bundle
-            summary: str = (
-                f"bundle {opa_bundle.e_tag}: {len(grants)} grants "
-                f"(inserted={counts.inserted}, reactivated={counts.reactivated}, deactivated={counts.deactivated})"
-            )
-            session.commit()
 
-        logger.info(f"Policy evaluation complete for {summary}, merged in {time.monotonic() - started:.1f}s")
+        summary: str = (
+            f"bundle {bundle_e_tag}: {len(grants)} grants "
+            f"(inserted={counts.inserted}, reactivated={counts.reactivated}, deactivated={counts.deactivated})"
+        )
+        logger.info(
+            f"Policy evaluation complete for {summary}, merged in {time.monotonic() - started:.1f}s"
+        )
         return summary
 
     @contextlib.contextmanager
@@ -222,13 +270,27 @@ class PolicyEvaluator:
             yield
             return
         if self.config.opa != "private":
-            raise ValueError(f"policy_evaluator.opa must be 'private' or 'shared', not {self.config.opa!r}")
+            raise ValueError(
+                f"policy_evaluator.opa must be 'private' or 'shared', not {self.config.opa!r}"
+            )
+        original_endpoint = (
+            self.opa_client.config.scheme,
+            self.opa_client.config.hostname,
+            self.opa_client.config.port,
+        )
         with run_opa(bundle_path) as port:
             logger.info(f"Started a private OPA on port {port} for {bundle_path}")
             self.opa_client.config.scheme = "http"
             self.opa_client.config.hostname = "127.0.0.1"
             self.opa_client.config.port = str(port)
-            yield
+            try:
+                yield
+            finally:
+                (
+                    self.opa_client.config.scheme,
+                    self.opa_client.config.hostname,
+                    self.opa_client.config.port,
+                ) = original_endpoint
 
     def _load_bundle(self, session) -> Tuple[OpaBundleDbo, dict, list[str]]:
         """The current bundle, its data for the platform and its rego sources."""
@@ -242,12 +304,23 @@ class PolicyEvaluator:
         data: dict = {}
         with tarfile.open(opa_bundle.bundle_path) as tar:
             for member in tar:
-                name: str = member.name.lstrip("/")
+                if not member.isfile():
+                    continue
+                name: str = os.path.normpath(member.name).lstrip("/")
+                extracted = tar.extractfile(member)
+                if extracted is None:
+                    continue
                 # opa build merges all data files into a single root data.json
                 if name == "data.json":
-                    data = json.load(tar.extractfile(member))
+                    data = json.load(extracted)
                 elif name.endswith(".rego"):
-                    rego_texts.append(tar.extractfile(member).read().decode())
+                    rego_texts.append(extracted.read().decode())
+        if self.config.platform not in data or not isinstance(
+            data[self.config.platform], dict
+        ):
+            raise ValueError(
+                f"Bundle '{opa_bundle.e_tag}' contains no data object for platform '{self.config.platform}'"
+            )
         return opa_bundle, data[self.config.platform], rego_texts
 
     def _load_users(
@@ -260,11 +333,14 @@ class PolicyEvaluator:
             if principal is not None and name != "None"
         }
         missing_groups: list[str] = [
-            name for name, principal in principals.items()
+            name
+            for name, principal in principals.items()
             if not isinstance(principal.get("groups"), list)
         ]
         if missing_groups:
-            raise ValueError(f"Principals without a groups list: {missing_groups[:10]}")
+            raise ValueError(
+                f"Principals without a groups list: {missing_groups[:10]}"
+            )
 
         fast_path: list[str] = sorted(fast_path_users(rego_texts) - principals.keys())
         if fast_path:
@@ -278,7 +354,9 @@ class PolicyEvaluator:
                 f"Skipping {len(missing_from_db)} bundle principals missing from the DB, "
                 f"e.g. {missing_from_db[:10]}"
             )
-        return {name: principal for name, principal in principals.items() if name in fq_names}
+        return {
+            name: principal for name, principal in principals.items() if name in fq_names
+        }
 
     def _evaluate_grants(
         self,
@@ -294,7 +372,9 @@ class PolicyEvaluator:
 
         literals: set[str] = collect_literals(rego_texts)
         special_users: set[str] = {
-            user.strip() for user in self.config.special_users.split(",") if user.strip()
+            user.strip()
+            for user in self.config.special_users.split(",")
+            if user.strip()
         }
         if self.config.group_profiles:
             user_profiles: list[Profile] = group(
@@ -315,14 +395,18 @@ class PolicyEvaluator:
 
         evaluated_users: list[str] = self._evaluated_members(user_profiles)
         evaluated_tables: list[str] = self._evaluated_members(table_profiles)
-        logger.info(f"Grouped {len(tables):,} tables into {len(table_profiles):,} table profiles")
+        logger.info(
+            f"Grouped {len(tables):,} tables into {len(table_profiles):,} table profiles"
+        )
         logger.info(
             f"Grouped {len(users):,} users into {len(user_profiles):,} user profiles; "
             f"{len(evaluated_users) * len(evaluated_tables):,} OPA checks instead of "
             f"{len(users) * len(tables):,}"
         )
 
-        allowed: dict[str, set[str]] = self._query_opa(evaluated_users, evaluated_tables)
+        allowed: dict[str, set[str]] = self._query_opa(
+            evaluated_users, evaluated_tables
+        )
         logger.info(f"OPA evaluation took {time.monotonic() - started:.1f}s")
 
         self._self_check(user_profiles, table_profiles, evaluated_users, allowed)
@@ -348,8 +432,12 @@ class PolicyEvaluator:
         ]
 
     def _query_opa(self, users: list[str], tables: list[str]) -> dict[str, set[str]]:
+        if not users or not tables:
+            return {user: set() for user in users}
         batches: list[list[str]] = list(self._chunk(tables, self.config.batch_size))
-        jobs: list[Tuple[str, list[str]]] = [(user, batch) for user in users for batch in batches]
+        jobs: list[Tuple[str, list[str]]] = [
+            (user, batch) for user in users for batch in batches
+        ]
         logger.info(
             f"Sending {len(jobs):,} OPA batch requests with {self.config.max_workers} workers"
         )

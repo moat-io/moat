@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: moat-config
+  name: moat-api-config
   namespace: moat
 data:
   config.yaml: |

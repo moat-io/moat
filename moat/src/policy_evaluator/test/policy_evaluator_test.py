@@ -221,6 +221,129 @@ def test_literals_and_fast_path_users() -> None:
     assert fast_path_users([rego]) == {"svc_admin", "Ops"}
 
 
+def test_literals_and_fast_path_users_ignore_comments_and_unescape_quotes() -> None:
+    rego = "\n".join(
+        [
+            '# Don"t treat unmatched quotes or `backticks in comments as strings',
+            '# allowed_principals := {"commented_ghost"}',
+            'allowed_principals := {"svc_admin"} # inline "comment_literal"',
+            'allow if input.tag == "A\\"B#1"',
+        ]
+    )
+    assert collect_literals([rego]) == {"svc_admin", 'a"b#1'}
+    assert fast_path_users([rego]) == {"svc_admin"}
+
+
+@mock.patch.object(PolicyEvaluatorConfig, "group_profiles", False)
+@mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
+def test_evaluate_excludes_deactivated_table_resources(
+    database: Database, tmp_path
+) -> None:
+    _generate_bundle(database, tmp_path)
+    _, active_tables = _seed_facts(database)
+    target_table = active_tables[0]
+
+    with database.Session.begin() as session:
+        resource = (
+            session.query(ResourceDbo)
+            .filter_by(platform="trino", object_type="table", fq_name=target_table)
+            .one()
+        )
+        resource.active = False
+
+    seen_resources: list[dict] = []
+
+    def capture_and_allow_none(request):
+        seen_resources.extend(
+            json.loads(request.body)["input"]["action"]["filterResources"]
+        )
+        return 200, {}, json.dumps({"result": []})
+
+    try:
+        with responses.RequestsMock() as rsps:
+            rsps.add_callback(
+                responses.POST, OPA_BATCH_URL, callback=capture_and_allow_none
+            )
+            PolicyEvaluator().evaluate()
+    finally:
+        with database.Session.begin() as session:
+            resource = (
+                session.query(ResourceDbo)
+                .filter_by(platform="trino", object_type="table", fq_name=target_table)
+                .one()
+            )
+            resource.active = True
+
+    evaluated_table_names = {
+        ".".join(
+            [
+                item["table"]["catalogName"],
+                item["table"]["schemaName"],
+                item["table"]["tableName"],
+            ]
+        )
+        for item in seen_resources
+    }
+    assert target_table not in evaluated_table_names
+
+
+def test_private_opa_context_restores_opa_client_endpoint_on_error() -> None:
+    evaluator = PolicyEvaluator()
+    evaluator.config.opa = "private"
+    evaluator.opa_client.config.scheme = "https"
+    evaluator.opa_client.config.hostname = "opa.internal"
+    evaluator.opa_client.config.port = "8443"
+
+    @mock.patch.object(policy_evaluator_module, "run_opa")
+    def _exercise(mock_run_opa):
+        mock_run_opa.return_value.__enter__.return_value = 54321
+        with pytest.raises(RuntimeError, match="eval boom"):
+            with evaluator._opa("/tmp/bundle.tar.gz"):
+                assert (
+                    evaluator.opa_client.config.scheme,
+                    evaluator.opa_client.config.hostname,
+                    evaluator.opa_client.config.port,
+                ) == ("http", "127.0.0.1", "54321")
+                raise RuntimeError("eval boom")
+
+    _exercise()
+    assert (
+        evaluator.opa_client.config.scheme,
+        evaluator.opa_client.config.hostname,
+        evaluator.opa_client.config.port,
+    ) == ("https", "opa.internal", "8443")
+
+
+def test_load_bundle_normalizes_tar_paths_and_validates_platform(tmp_path) -> None:
+    import io
+    import tarfile
+
+    bundle_file = tmp_path / "bundle.tar.gz"
+    with tarfile.open(bundle_file, "w:gz") as tar:
+        payload = json.dumps({"spark": {"principals": {}, "data_objects": {}}}).encode()
+        info = tarfile.TarInfo(name="./data.json")
+        info.size = len(payload)
+        tar.addfile(info, io.BytesIO(payload))
+
+    fake_bundle = OpaBundleDbo(
+        platform="trino",
+        e_tag="etag-test",
+        bundle_directory=str(tmp_path),
+        bundle_filename="bundle.tar.gz",
+    )
+    evaluator = PolicyEvaluator()
+    evaluator.config.platform = "trino"
+    with mock.patch.object(
+        BundleService, "get_current_bundle_metadata", return_value=fake_bundle
+    ):
+        with pytest.raises(ValueError, match="no data object for platform 'trino'"):
+            evaluator._load_bundle(session=Mock())
+        evaluator.config.platform = "spark"
+        loaded_bundle, platform_data, _ = evaluator._load_bundle(session=Mock())
+        assert loaded_bundle is fake_bundle
+        assert platform_data == {"principals": {}, "data_objects": {}}
+
+
 def test_user_key_groups_and_splits() -> None:
     literals = {"auditor_x"}
     alice = _principal(["Area::N", "Use::A"], ["g1", "g2"])
