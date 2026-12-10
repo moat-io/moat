@@ -1,8 +1,7 @@
 from unittest import mock
 
-from click.testing import CliRunner
-
 from cli.src.cli import cli
+from click.testing import CliRunner
 
 
 def test_sync_access_command_passes_platform_and_dry_run() -> None:

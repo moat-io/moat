@@ -1,13 +1,15 @@
 import requests
-from pydantic import BaseModel
-
 from app_logger import Logger, get_logger
-from opa.models.src.opa_batch_response_model import OpaBatchResponseModel
-from opa.models.src.opa_batch_response_model import OpaColumnMaskBatchResponseModel
+from opa.models.src.opa_batch_response_model import (
+    OpaBatchResponseModel,
+    OpaColumnMaskBatchResponseModel,
+)
 from opa.models.src.opa_query_model import OpaQueryModel
 from opa.models.src.opa_query_response_model import OpaQueryResponseModel
 from opa.models.src.opa_request_model import OpaRequestModel
 from opa.models.src.opa_response_model import OpaResponseModel
+from pydantic import BaseModel
+
 from .opa_client_config import OpaClientConfig
 
 logger: Logger = get_logger("opa_client")

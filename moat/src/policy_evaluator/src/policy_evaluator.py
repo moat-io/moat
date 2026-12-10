@@ -11,13 +11,15 @@ from typing import Callable, Iterator, Tuple
 from app_logger import Logger, get_logger
 from database import Database
 from models import OpaBundleDbo
-from opa import OpaClient
 from repositories import (
     PolicyEvaluatorResultRepository,
     PrincipalRepository,
     ResourceRepository,
 )
 from services.bundle import BundleService
+
+from opa import OpaClient
+
 from .local_opa import run_opa
 from .policy_evaluator_config import PolicyEvaluatorConfig
 

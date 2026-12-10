@@ -1,7 +1,6 @@
 import sys
 
 import click
-
 from adapters import SyncController
 from database import Database
 from events import EventLogger

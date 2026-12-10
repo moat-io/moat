@@ -1,7 +1,7 @@
 from importlib.metadata import entry_points
 
+from adapters.adapter_base import AdapterBase
 from app_logger import Logger, get_logger
-from .adapter_base import AdapterBase
 
 logger: Logger = get_logger("adapters.adapter_factory")
 CONTRACT_VERSION: int = 1

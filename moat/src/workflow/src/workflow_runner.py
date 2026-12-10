@@ -11,6 +11,7 @@ from models import ObjectTypeEnum, OpaBundleDbo
 from policy_evaluator import PolicyEvaluator
 from repositories import BundleRepository, WorkflowExecutionRepository
 from services.bundle import BundleService
+
 from .celery_app import RUN_TASK_NAME, celery_app, to_crontab
 from .workflow_config import WorkflowConfig
 

@@ -5,14 +5,13 @@ from unittest.mock import Mock
 import pytest
 import requests
 import responses
-
 from database import Database
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
 from opa.bundle_generator.src.bundle_generator_config import BundleGeneratorConfig
 from repositories import PrincipalRepository, ResourceRepository
 from services.bundle import BundleService
 from services.bundle.src.bundler_config import BundlerConfig
-from . import mock_bundle
+
 from ..src import policy_evaluator as policy_evaluator_module
 from ..src.policy_evaluator import (
     PolicyEvaluator,
@@ -24,6 +23,7 @@ from ..src.policy_evaluator import (
     user_key,
 )
 from ..src.policy_evaluator_config import PolicyEvaluatorConfig
+from . import mock_bundle
 
 OPA_BATCH_URL = "http://localhost:8181/v1/data/moat/trino/batch"
 

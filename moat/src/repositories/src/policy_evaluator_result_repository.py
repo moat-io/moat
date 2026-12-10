@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Iterator, Tuple
 
+from models import OpaBundleDbo, PolicyEvaluatorResultDbo
 from sqlalchemy import (
     Column,
     MetaData,
@@ -22,7 +23,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Query
 
-from models import OpaBundleDbo, PolicyEvaluatorResultDbo
 from .repository_base import RepositoryBase
 
 

@@ -1,7 +1,6 @@
 from unittest.mock import Mock, patch
 
 import pytest
-
 from adapters.models import AccessState, ChangeType, ColumnMode, Grant, Membership
 from adapters.sync_controller import AdapterConfig, SyncController
 

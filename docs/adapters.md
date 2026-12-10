@@ -121,4 +121,3 @@ Moat provides `assert_adapter_contract` in
 applies one grant and membership, checks read-back and idempotence, and cleans
 up afterward. Run it only against a disposable test database and supply a
 principal and resource safe for the test adapter to modify.
-

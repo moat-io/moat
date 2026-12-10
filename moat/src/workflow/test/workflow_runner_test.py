@@ -5,10 +5,10 @@ from unittest import mock
 
 import pytest
 import yaml
-from sqlalchemy import select
-
 from database import Database
 from models import OpaBundleDbo, WorkflowExecutionDbo, WorkflowStepExecutionDbo
+from sqlalchemy import select
+
 from ..src import workflow_runner as workflow_runner_module
 from ..src.celery_app import build_beat_schedule
 from ..src.kubernetes_cronjobs import render_cronjobs
