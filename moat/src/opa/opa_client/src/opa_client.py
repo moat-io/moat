@@ -1,6 +1,9 @@
 import requests
 from app_logger import Logger, get_logger
-from opa.models.src.opa_batch_response_model import OpaBatchResponseModel
+from opa.models.src.opa_batch_response_model import (
+    OpaBatchResponseModel,
+    OpaColumnMaskBatchResponseModel,
+)
 from opa.models.src.opa_query_model import OpaQueryModel
 from opa.models.src.opa_query_response_model import OpaQueryResponseModel
 from opa.models.src.opa_request_model import OpaRequestModel
@@ -117,8 +120,55 @@ class OpaClient:
         )
         # fail on empty: an error or an undefined decision must not read as "nothing allowed"
         if opa_response_dict is None or "result" not in opa_response_dict:
-            raise RuntimeError(f"OPA batch request for user '{username}' failed or returned no result")
+            raise RuntimeError(
+                f"OPA batch request for user '{username}' failed or returned no result"
+            )
         return OpaBatchResponseModel(**opa_response_dict).result
+
+    def column_masks_batch(
+        self,
+        username: str,
+        columns: list[tuple[str, str, str, str]],
+        path: str = "/v1/data/moat/trino/batchcolumnmask",
+    ) -> set[int]:
+        """Return the requested column indexes that the policy masks."""
+        opa_request: OpaRequestModel = OpaRequestModel(
+            input={
+                "action": {
+                    "operation": "SelectFromColumns",
+                    "filterResources": [
+                        {
+                            "column": {
+                                "catalogName": catalog,
+                                "schemaName": schema,
+                                "tableName": table,
+                                "columnName": column,
+                            }
+                        }
+                        for catalog, schema, table, column in columns
+                    ],
+                },
+                "context": {
+                    "identity": {"user": username},
+                    "softwareStack": {"Version": "0.1.0"},
+                },
+            }
+        )
+        response: dict | None = self._send_opa_request(
+            url=f"{self._get_opa_url(path=path)}?strict-builtin-errors=true",
+            opa_request=opa_request,
+        )
+        if response is None or "result" not in response:
+            raise RuntimeError(
+                f"OPA column mask request for user {username!r} failed or returned no result"
+            )
+        result = OpaColumnMaskBatchResponseModel(**response).result
+        masked_indices = {item.index for item in result}
+        if any(index < 0 or index >= len(columns) for index in masked_indices):
+            raise RuntimeError(
+                f"OPA column mask response for user {username!r} returned an invalid index"
+            )
+        return masked_indices
 
     # TODO move to authz provider
     def filter_schema(self, username: str, database: str, schema: str) -> bool | None:

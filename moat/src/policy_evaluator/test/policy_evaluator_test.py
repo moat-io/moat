@@ -7,9 +7,9 @@ import requests
 import responses
 from database import Database
 from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
+from opa.bundle_generator.src.bundle_generator_config import BundleGeneratorConfig
 from repositories import PrincipalRepository, ResourceRepository
 from services.bundle import BundleService
-from opa.bundle_generator.src.bundle_generator_config import BundleGeneratorConfig
 from services.bundle.src.bundler_config import BundlerConfig
 
 from ..src import policy_evaluator as policy_evaluator_module
@@ -64,10 +64,52 @@ def _all_results(database: Database) -> list[PolicyEvaluatorResultDbo]:
         return rows
 
 
+def test_column_evaluation_stores_only_unmasked_column_decisions():
+    evaluator = PolicyEvaluator()
+    evaluator.config.group_profiles = False
+    evaluator.opa_client.column_masks_batch = Mock(return_value={1})
+    grants = evaluator._evaluate_column_grants(
+        principals={
+            "alice": {"groups": [], "attributes": []},
+        },
+        data_objects={
+            "c.s.t": {"columns": {"id": {}, "secret": {}}},
+        },
+        rego_texts=[],
+        fq_names={"alice": "user/alice"},
+        table_grants=[("user/alice", "c.s.t")],
+    )
+    assert grants == [("user/alice", "c.s.t.id")]
+    evaluator.opa_client.column_masks_batch.assert_called_once_with(
+        username="alice",
+        columns=[("c", "s", "t", "id"), ("c", "s", "t", "secret")],
+        path=evaluator.config.opa_column_mask_batch_path,
+    )
+
+
+def test_column_evaluation_checks_grouped_user_sample():
+    evaluator = PolicyEvaluator()
+    evaluator.config.group_profiles = True
+    evaluator.opa_client.column_masks_batch = Mock(
+        side_effect=lambda username, **_: {0} if username == "bob" else set()
+    )
+    principals = {name: {"groups": [], "attributes": []} for name in ("alice", "bob")}
+    with pytest.raises(SelfCheckError, match="column decisions"):
+        evaluator._evaluate_column_grants(
+            principals=principals,
+            data_objects={"c.s.t": {"columns": {"id": {}}}},
+            rego_texts=[],
+            fq_names={"alice": "user/alice", "bob": "user/bob"},
+            table_grants=[("user/alice", "c.s.t"), ("user/bob", "c.s.t")],
+        )
+
+
 def _generate_bundle(database: Database, tmp_path) -> OpaBundleDbo:
     with mock.patch.object(BundlerConfig, "bundle_directory", str(tmp_path)):
         with database.Session.begin() as session:
-            opa_bundle = BundleService.generate_bundle(session=session, platform="trino")
+            opa_bundle = BundleService.generate_bundle(
+                session=session, platform="trino"
+            )
             session.flush()
             session.expunge(opa_bundle)
     return opa_bundle
@@ -143,7 +185,9 @@ def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
 
 
 @mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
-def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(database: Database, tmp_path) -> None:
+def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(
+    database: Database, tmp_path
+) -> None:
     _generate_bundle(database, tmp_path)
     principal_fq_names, tables = _seed_facts(database)
 
@@ -153,14 +197,16 @@ def test_evaluate_with_grouping_reads_rego_and_data_from_bundle(database: Databa
 
     with responses.RequestsMock() as rsps:
         rsps.add_callback(responses.POST, OPA_BATCH_URL, callback=allow_all)
-        with mock.patch.object(policy_evaluator_module, "collect_literals", wraps=collect_literals) as literals:
+        with mock.patch.object(
+            policy_evaluator_module, "collect_literals", wraps=collect_literals
+        ) as literals:
             PolicyEvaluator().evaluate()
 
     # the bundle's rego was read, so its literals can split profiles
     assert any("FilterTables" in text for text in literals.call_args.args[0])
-    assert {(r.principal_fq_name, r.resource_fq_name) for r in _active_results(database)} == {
-        (principal, table) for principal in principal_fq_names for table in tables
-    }
+    assert {
+        (r.principal_fq_name, r.resource_fq_name) for r in _active_results(database)
+    } == {(principal, table) for principal in principal_fq_names for table in tables}
 
 
 @pytest.mark.skipif(not mock_bundle.opa_installed(), reason="opa is not installed")
@@ -175,7 +221,9 @@ def test_private_opa_serves_the_evaluated_bundle(database: Database, tmp_path) -
     with database.Session.begin() as session:
         session.query(PolicyEvaluatorResultDbo).delete()
 
-    with mock.patch.object(policy_evaluator_module, "run_opa", wraps=policy_evaluator_module.run_opa) as run_opa:
+    with mock.patch.object(
+        policy_evaluator_module, "run_opa", wraps=policy_evaluator_module.run_opa
+    ) as run_opa:
         PolicyEvaluator().evaluate()
 
     run_opa.assert_called_once_with(opa_bundle.bundle_path)
@@ -196,19 +244,24 @@ def _evaluator(rule, group_profiles: bool = True) -> PolicyEvaluator:
     evaluator.config.special_users = ""
     evaluator.config.group_profiles = group_profiles
     evaluator.opa_client = Mock()
-    evaluator.opa_client.filter_tables_batch.side_effect = lambda username, tables, path: [
-        index for index, table in enumerate(tables) if rule(username, table)
-    ]
+    evaluator.opa_client.filter_tables_batch.side_effect = (
+        lambda username, tables, path: [
+            index for index, table in enumerate(tables) if rule(username, table)
+        ]
+    )
     return evaluator
 
 
-def _grants(evaluator: PolicyEvaluator, principals: dict, data_objects: dict, rego: str = "") -> set:
+def _grants(
+    evaluator: PolicyEvaluator, principals: dict, data_objects: dict, rego: str = ""
+) -> set:
     return set(
         evaluator._evaluate_grants(
             principals=principals,
             data_objects=data_objects,
             rego_texts=[rego],
-            fq_names={name: f"fq.{name}" for name in principals} | {"svc_admin": "fq.svc_admin"},
+            fq_names={name: f"fq.{name}" for name in principals}
+            | {"svc_admin": "fq.svc_admin"},
             tables=sorted(data_objects),
         )
     )
@@ -352,27 +405,50 @@ def test_user_key_groups_and_splits() -> None:
     assert user_key("auditor_x", alice, literals) != user_key("bob", alice, literals)
     assert user_key("Carol", alice, literals) != user_key("bob", alice, literals)
     # split on data
-    assert user_key("bob", _principal(["Area::S"]), literals) != user_key("bob", alice, literals)
+    assert user_key("bob", _principal(["Area::S"]), literals) != user_key(
+        "bob", alice, literals
+    )
 
 
 def test_table_key_groups_and_splits() -> None:
     literals = {"ops.core.heartbeat", "audit_log"}
     data_object = {"attributes": ["Area::N", "Class::OPEN"], "groups": []}
     reordered = {"attributes": ["Class::OPEN", "Area::N"], "groups": []}
-    assert table_key("c.s.t1", data_object, literals) == table_key("c.s.t2", reordered, literals)
+    assert table_key("c.s.t1", data_object, literals) == table_key(
+        "c.s.t2", reordered, literals
+    )
     # full name literal, short name literal, mixed case
-    assert table_key("ops.core.heartbeat", data_object, literals) != table_key("ops.core.t2", data_object, literals)
-    assert table_key("c.s.audit_log", data_object, literals) != table_key("c.s.t2", data_object, literals)
-    assert table_key("c.s.Mixed", data_object, literals) != table_key("c.s.t2", data_object, literals)
+    assert table_key("ops.core.heartbeat", data_object, literals) != table_key(
+        "ops.core.t2", data_object, literals
+    )
+    assert table_key("c.s.audit_log", data_object, literals) != table_key(
+        "c.s.t2", data_object, literals
+    )
+    assert table_key("c.s.Mixed", data_object, literals) != table_key(
+        "c.s.t2", data_object, literals
+    )
     # catalog and schema always split
-    assert table_key("c.s.t1", data_object, literals) != table_key("c.other.t1", data_object, literals)
-    assert table_key("c.s.t1", data_object, literals) != table_key("other.s.t1", data_object, literals)
+    assert table_key("c.s.t1", data_object, literals) != table_key(
+        "c.other.t1", data_object, literals
+    )
+    assert table_key("c.s.t1", data_object, literals) != table_key(
+        "other.s.t1", data_object, literals
+    )
 
 
 def test_group_picks_first_member_and_prefers_reordered_sample() -> None:
-    items = {"c": ["x", "y"], "a": ["x", "y"], "b": ["x", "y"], "d": ["y", "x"], "e": ["z"]}
+    items = {
+        "c": ["x", "y"],
+        "a": ["x", "y"],
+        "b": ["x", "y"],
+        "d": ["y", "x"],
+        "e": ["z"],
+    }
     profiles = group(items, lambda name, value: json.dumps(sorted(value)))
-    assert profiles == [Profile(members=["a", "b", "c", "d"], sample="d"), Profile(members=["e"])]
+    assert profiles == [
+        Profile(members=["a", "b", "c", "d"], sample="d"),
+        Profile(members=["e"]),
+    ]
     assert profiles[0].representative == "a"
 
 
@@ -383,7 +459,10 @@ ROLES = {
     "dave": _principal(["Area::N"], ["eng"]),
     "None": None,
 }
-OBJECTS = {f"c.s.t{i}": {"attributes": ["Area::N" if i % 2 else "Area::S"], "groups": []} for i in range(6)}
+OBJECTS = {
+    f"c.s.t{i}": {"attributes": ["Area::N" if i % 2 else "Area::S"], "groups": []}
+    for i in range(6)
+}
 
 
 def _by_area(user: str, table: tuple) -> bool:
@@ -392,8 +471,13 @@ def _by_area(user: str, table: tuple) -> bool:
 
 def test_grouped_grants_match_ungrouped_and_skip_none() -> None:
     grouped = _evaluator(_by_area)
-    assert _grants(grouped, ROLES, OBJECTS) == _grants(_evaluator(_by_area, group_profiles=False), ROLES, OBJECTS)
-    called_users = {call.kwargs["username"] for call in grouped.opa_client.filter_tables_batch.call_args_list}
+    assert _grants(grouped, ROLES, OBJECTS) == _grants(
+        _evaluator(_by_area, group_profiles=False), ROLES, OBJECTS
+    )
+    called_users = {
+        call.kwargs["username"]
+        for call in grouped.opa_client.filter_tables_batch.call_args_list
+    }
     # representative + sample of the eng profile, and carol; None is dropped
     assert called_users == {"alice", "bob", "carol"}
 
@@ -402,7 +486,10 @@ def test_special_users_get_their_own_profile() -> None:
     evaluator = _evaluator(_by_area)
     evaluator.config.special_users = " dave ,unknown"
     _grants(evaluator, ROLES, OBJECTS)
-    assert "dave" in {call.kwargs["username"] for call in evaluator.opa_client.filter_tables_batch.call_args_list}
+    assert "dave" in {
+        call.kwargs["username"]
+        for call in evaluator.opa_client.filter_tables_batch.call_args_list
+    }
 
 
 def test_principal_without_groups_list_fails() -> None:
@@ -415,7 +502,10 @@ def test_principal_without_groups_list_fails() -> None:
     [
         pytest.param(lambda user, table: user == "bob", id="user name"),
         pytest.param(lambda user, table: table[2] == "t3", id="table name"),
-        pytest.param(lambda user, table: ROLES_ORDERED[user]["groups"][0] == "eng", id="list order"),
+        pytest.param(
+            lambda user, table: ROLES_ORDERED[user]["groups"][0] == "eng",
+            id="list order",
+        ),
     ],
 )
 def test_self_check_fails_when_rule_depends_on_what_grouping_ignores(rule) -> None:
@@ -450,7 +540,12 @@ def test_grouped_output_identical_to_ungrouped_on_real_opa(tmp_path) -> None:
             evaluator.opa_client.config.timeout_seconds = "10"
             evaluator.config.special_users = ""
             evaluator.config.group_profiles = group_profiles
-            grants = _grants(evaluator, data["trino"]["principals"], data["trino"]["data_objects"], mock_bundle.POLICY)
+            grants = _grants(
+                evaluator,
+                data["trino"]["principals"],
+                data["trino"]["data_objects"],
+                mock_bundle.POLICY,
+            )
             outputs.append(json.dumps(sorted(grants)))
     assert outputs[0] == outputs[1]
 
@@ -458,8 +553,17 @@ def test_grouped_output_identical_to_ungrouped_on_real_opa(tmp_path) -> None:
 @pytest.mark.skipif(not mock_bundle.opa_installed(), reason="opa is not installed")
 def test_private_opa_keeps_answering_past_a_pipe_buffer_of_logs(tmp_path) -> None:
     # OPA logs every request; an unread stderr pipe used to fill after a few hundred and hang it
-    mock_bundle.generate(str(tmp_path), unique_users=2, shared_user_combinations=1, shared_users=2,
-                         unique_tables=2, shared_table_combinations=1, shared_tables=2)
+    mock_bundle.generate(
+        str(tmp_path),
+        unique_users=2,
+        shared_user_combinations=1,
+        shared_users=2,
+        unique_tables=2,
+        shared_table_combinations=1,
+        shared_tables=2,
+    )
     with policy_evaluator_module.run_opa(str(tmp_path)) as port:
         for _ in range(1000):
-            assert requests.post(f"http://127.0.0.1:{port}/v1/data", json={}, timeout=5).ok
+            assert requests.post(
+                f"http://127.0.0.1:{port}/v1/data", json={}, timeout=5
+            ).ok

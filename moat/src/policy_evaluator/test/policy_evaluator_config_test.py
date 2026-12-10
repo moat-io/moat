@@ -8,6 +8,8 @@ def test_defaults() -> None:
     assert config.opa_batch_path == "/v1/data/moat/trino/batch"
     assert config.special_users == ""
     assert config.max_workers == 4
+    assert config.evaluate_columns is False
+    assert config.opa_column_mask_batch_path == "/v1/data/moat/trino/batchcolumnmask"
 
 
 def test_load_falls_back_to_defaults() -> None:
@@ -19,3 +21,4 @@ def test_load_falls_back_to_defaults() -> None:
     assert config.opa_batch_path == "/v1/data/moat/trino/batch"
     assert config.special_users == ""
     assert config.max_workers == 4
+    assert config.evaluate_columns is False

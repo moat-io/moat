@@ -20,17 +20,23 @@ WORKFLOWS: dict = {
         "trigger": {"type": "cron", "cron": "0 2 * * 1"},
         "steps": [{"action": "a", "args": {"x": 1}}, {"action": "b"}],
     },
-    "timed": {"trigger": {"type": "interval", "interval_s": 60}, "steps": [{"action": "b"}]},
+    "timed": {
+        "trigger": {"type": "interval", "interval_s": 60},
+        "steps": [{"action": "b"}],
+    },
     "on_bundle": {"trigger": {"type": "bundle_change"}, "steps": [{"action": "b"}]},
     "by_hand": {"trigger": {"type": "manual"}, "steps": [{"action": "a"}]},
-    "after_nightly": {"trigger": {"type": "workflow_success", "workflow": "nightly"}, "steps": [{"action": "b"}]},
+    "after_nightly": {
+        "trigger": {"type": "workflow_success", "workflow": "nightly"},
+        "steps": [{"action": "b"}],
+    },
 }
 
 
 @pytest.fixture
 def runner(database_empty: Database) -> Generator[WorkflowRunner, Any, None]:
     runner = WorkflowRunner(database=database_empty, event_logger=mock.Mock())
-    runner.actions = {"a": mock.Mock(), "b": mock.Mock()}
+    runner.actions.update({"a": mock.Mock(), "b": mock.Mock()})
     runner.workflows = WORKFLOWS
     runner.validate()
     # never reach a real broker from tests
@@ -70,9 +76,32 @@ def test_run_records_steps_in_order(runner: WorkflowRunner) -> None:
     runner.actions["b"].assert_called_once_with()
 
     execution, steps = _execution(runner, _latest_execution_id(runner, "nightly"))
-    assert (execution.workflow_name, execution.trigger_type, execution.status) == ("nightly", "cron", "success")
+    assert (execution.workflow_name, execution.trigger_type, execution.status) == (
+        "nightly",
+        "cron",
+        "success",
+    )
     assert execution.started_at and execution.completed_at
     assert steps == [("a", "success"), ("b", "success")]
+
+
+def test_sync_access_action_uses_runner_database_and_event_logger(
+    runner: WorkflowRunner,
+) -> None:
+    with mock.patch.object(workflow_runner_module, "SyncController") as controller_type:
+        controller_type.return_value.sync.return_value = (
+            "reporting_db: 2 access changes planned"
+        )
+
+        result = runner.actions["sync_access"](platform="reporting_db", dry_run=True)
+
+    controller_type.assert_called_once_with(
+        database=runner.database, event_logger=runner.event_logger
+    )
+    controller_type.return_value.sync.assert_called_once_with(
+        platform="reporting_db", dry_run=True
+    )
+    assert result == StepResult(result="reporting_db: 2 access changes planned")
 
 
 def test_run_stops_at_failing_step(runner: WorkflowRunner) -> None:
@@ -89,7 +118,9 @@ def test_run_stops_at_failing_step(runner: WorkflowRunner) -> None:
 def test_enqueue_records_queued_execution_and_runs_it(runner: WorkflowRunner) -> None:
     with mock.patch.object(workflow_runner_module, "celery_app") as celery_app:
         execution_id = runner.enqueue("by_hand", trigger_type="manual")
-    celery_app.send_task.assert_called_once_with("workflow.run", args=("by_hand", "manual", execution_id))
+    celery_app.send_task.assert_called_once_with(
+        "workflow.run", args=("by_hand", "manual", execution_id)
+    )
     assert _execution(runner, execution_id)[0].status == "queued"
 
     # what the celery task does with the queued row
@@ -100,10 +131,14 @@ def test_enqueue_records_queued_execution_and_runs_it(runner: WorkflowRunner) ->
 def test_enqueue_records_the_triggering_run(runner: WorkflowRunner) -> None:
     upstream_id = _add_dbo(
         runner,
-        WorkflowExecutionDbo(workflow_name="nightly", trigger_type="cron", status="success"),
+        WorkflowExecutionDbo(
+            workflow_name="nightly", trigger_type="cron", status="success"
+        ),
     )
     with mock.patch.object(workflow_runner_module, "celery_app"):
-        execution_id = runner.enqueue("on_bundle", trigger_type="bundle_change", triggered_by=upstream_id)
+        execution_id = runner.enqueue(
+            "on_bundle", trigger_type="bundle_change", triggered_by=upstream_id
+        )
     assert _execution(runner, execution_id)[0].triggered_by_execution_id == upstream_id
 
 
@@ -118,25 +153,36 @@ def test_enqueue_marks_failure_when_broker_is_down(runner: WorkflowRunner) -> No
 def test_enqueue_triggered_only_matching_workflows(runner: WorkflowRunner) -> None:
     with mock.patch.object(runner, "enqueue") as enqueue:
         runner.enqueue_triggered("bundle_change")
-    enqueue.assert_called_once_with(name="on_bundle", trigger_type="bundle_change", triggered_by=None)
+    enqueue.assert_called_once_with(
+        name="on_bundle", trigger_type="bundle_change", triggered_by=None
+    )
 
 
 @pytest.mark.parametrize("fails, expected_enqueues", [(False, 1), (True, 0)])
-def test_success_enqueues_downstream(runner: WorkflowRunner, fails: bool, expected_enqueues: int) -> None:
+def test_success_enqueues_downstream(
+    runner: WorkflowRunner, fails: bool, expected_enqueues: int
+) -> None:
     runner.actions["b"].side_effect = RuntimeError("boom") if fails else None
     with mock.patch.object(runner, "enqueue") as enqueue:
         runner.run("nightly")
     assert enqueue.call_count == expected_enqueues
     if expected_enqueues:
         enqueue.assert_called_once_with(
-            name="after_nightly", trigger_type="workflow_success", triggered_by=_latest_execution_id(runner, "nightly")
+            name="after_nightly",
+            trigger_type="workflow_success",
+            triggered_by=_latest_execution_id(runner, "nightly"),
         )
 
 
-def test_downstream_enqueue_failure_keeps_upstream_success(runner: WorkflowRunner) -> None:
+def test_downstream_enqueue_failure_keeps_upstream_success(
+    runner: WorkflowRunner,
+) -> None:
     with mock.patch.object(runner, "enqueue", side_effect=ConnectionError("no broker")):
         assert runner.run("nightly") is True
-    assert _execution(runner, _latest_execution_id(runner, "nightly"))[0].status == "success"
+    assert (
+        _execution(runner, _latest_execution_id(runner, "nightly"))[0].status
+        == "success"
+    )
 
 
 def test_skip_stops_the_run_without_downstream(runner: WorkflowRunner) -> None:
@@ -153,22 +199,35 @@ def test_skip_stops_the_run_without_downstream(runner: WorkflowRunner) -> None:
 
 
 @pytest.mark.parametrize("fails", [False, True])
-def test_step_events_trigger_workflows_even_if_a_later_step_fails(runner: WorkflowRunner, fails: bool) -> None:
-    runner.actions["a"].return_value = StepResult(result="new bundle abc (trino)", event="bundle_change")
+def test_step_events_trigger_workflows_even_if_a_later_step_fails(
+    runner: WorkflowRunner, fails: bool
+) -> None:
+    runner.actions["a"].return_value = StepResult(
+        result="new bundle abc (trino)", event="bundle_change"
+    )
     runner.actions["b"].side_effect = RuntimeError("boom") if fails else None
     with mock.patch.object(runner, "enqueue") as enqueue:
         runner.run("nightly")
     upstream_id = _latest_execution_id(runner, "nightly")
-    assert mock.call(name="on_bundle", trigger_type="bundle_change", triggered_by=upstream_id) in enqueue.call_args_list
+    assert (
+        mock.call(
+            name="on_bundle", trigger_type="bundle_change", triggered_by=upstream_id
+        )
+        in enqueue.call_args_list
+    )
     with runner.database.Session() as session:
         step = session.scalars(
-            select(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id == upstream_id)
+            select(WorkflowStepExecutionDbo).where(
+                WorkflowStepExecutionDbo.workflow_execution_id == upstream_id
+            )
         ).first()
         assert step.result == "new bundle abc (trino)"
 
 
 @pytest.mark.parametrize("new_bundle", [True, False])
-def test_refresh_bundle_fires_bundle_change_only_for_a_new_bundle(runner: WorkflowRunner, new_bundle: bool) -> None:
+def test_refresh_bundle_fires_bundle_change_only_for_a_new_bundle(
+    runner: WorkflowRunner, new_bundle: bool
+) -> None:
     def refresh_bundle(**_):
         with runner.database.Session.begin() as session:
             # an unrelated platform bundle should not falsely fire bundle_change for trino
@@ -176,24 +235,37 @@ def test_refresh_bundle_fires_bundle_change_only_for_a_new_bundle(runner: Workfl
             if new_bundle:
                 session.add(OpaBundleDbo(platform="trino", e_tag="etag-new"))
 
-    with mock.patch.object(workflow_runner_module.BundleService, "refresh_bundle", side_effect=refresh_bundle):
+    with mock.patch.object(
+        workflow_runner_module.BundleService,
+        "refresh_bundle",
+        side_effect=refresh_bundle,
+    ):
         if new_bundle:
             outcome = runner._refresh_bundle(platform="trino")
             assert outcome.event == "bundle_change"
             assert outcome.result == "new bundle etag-new (trino)"
         else:
-            assert runner._refresh_bundle(platform="trino") == StepResult(result="bundle unchanged")
+            assert runner._refresh_bundle(platform="trino") == StepResult(
+                result="bundle unchanged"
+            )
 
 
 @pytest.mark.parametrize("changed", [True, False])
-def test_when_step_runs_only_after_its_event(runner: WorkflowRunner, changed: bool) -> None:
-    refresh = mock.Mock(return_value=StepResult(result="x", event="bundle_change" if changed else None))
+def test_when_step_runs_only_after_its_event(
+    runner: WorkflowRunner, changed: bool
+) -> None:
+    refresh = mock.Mock(
+        return_value=StepResult(result="x", event="bundle_change" if changed else None)
+    )
     evaluate = mock.Mock(return_value=StepResult(result="evaluated"))
     runner.actions.update({"refresh_bundle": refresh, "evaluate_policy": evaluate})
     runner.workflows = {
         "refresh": {
             "trigger": {"type": "manual"},
-            "steps": [{"action": "refresh_bundle"}, {"action": "evaluate_policy", "when": "bundle_change"}],
+            "steps": [
+                {"action": "refresh_bundle"},
+                {"action": "evaluate_policy", "when": "bundle_change"},
+            ],
         }
     }
     runner.validate()
@@ -203,25 +275,40 @@ def test_when_step_runs_only_after_its_event(runner: WorkflowRunner, changed: bo
     assert evaluate.called is changed
     execution, steps = _execution(runner, _latest_execution_id(runner, "refresh"))
     if changed:
-        assert (execution.status, steps) == ("success", [("refresh_bundle", "success"), ("evaluate_policy", "success")])
+        assert (execution.status, steps) == (
+            "success",
+            [("refresh_bundle", "success"), ("evaluate_policy", "success")],
+        )
     else:
-        assert (execution.status, steps) == ("skipped", [("refresh_bundle", "success"), ("evaluate_policy", "skipped")])
+        assert (execution.status, steps) == (
+            "skipped",
+            [("refresh_bundle", "success"), ("evaluate_policy", "skipped")],
+        )
         assert "no bundle_change" in execution.error
 
 
-def test_validate_rejects_when_no_earlier_step_fires_the_event(runner: WorkflowRunner) -> None:
-    runner.actions.update({"refresh_bundle": mock.Mock(), "evaluate_policy": mock.Mock()})
+def test_validate_rejects_when_no_earlier_step_fires_the_event(
+    runner: WorkflowRunner,
+) -> None:
+    runner.actions.update(
+        {"refresh_bundle": mock.Mock(), "evaluate_policy": mock.Mock()}
+    )
     runner.workflows = {
         "bad": {
             "trigger": {"type": "manual"},
-            "steps": [{"action": "evaluate_policy", "when": "bundle_change"}, {"action": "refresh_bundle"}],
+            "steps": [
+                {"action": "evaluate_policy", "when": "bundle_change"},
+                {"action": "refresh_bundle"},
+            ],
         }
     }
     with pytest.raises(ValueError, match="no earlier step fires"):
         runner.validate()
 
 
-def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: WorkflowRunner) -> None:
+def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(
+    runner: WorkflowRunner,
+) -> None:
     now = datetime.now(timezone.utc)
     old = now - timedelta(days=31)
     dbo = WorkflowExecutionDbo
@@ -241,7 +328,10 @@ def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: Work
         _add_dbo(
             runner,
             WorkflowStepExecutionDbo(
-                workflow_execution_id=execution_id, step_index=0, action="a", status=status
+                workflow_execution_id=execution_id,
+                step_index=0,
+                action="a",
+                status=status,
             ),
         )
         return execution_id
@@ -254,9 +344,15 @@ def test_clean_up_workflow_history_keeps_recent_and_unfinished_runs(runner: Work
     outcome = runner._clean_up_workflow_history()
 
     with runner.database.Session() as session:
-        remaining = set(session.scalars(select(dbo.id).where(dbo.id.in_([old_done, old_running, recent]))))
+        remaining = set(
+            session.scalars(
+                select(dbo.id).where(dbo.id.in_([old_done, old_running, recent]))
+            )
+        )
         old_steps = session.scalars(
-            select(WorkflowStepExecutionDbo).where(WorkflowStepExecutionDbo.workflow_execution_id == old_done)
+            select(WorkflowStepExecutionDbo).where(
+                WorkflowStepExecutionDbo.workflow_execution_id == old_done
+            )
         ).all()
         recent_trigger = session.get(dbo, recent).triggered_by_execution_id
     assert remaining == {old_running, recent}
@@ -287,7 +383,9 @@ def test_redelivered_execution_skips_completed_and_cleans_crashed_running_steps(
     # 1. Redelivery of an already-succeeded execution does not re-run actions or re-enqueue downstream
     done_id = _add_dbo(
         runner,
-        WorkflowExecutionDbo(workflow_name="nightly", trigger_type="cron", status="success"),
+        WorkflowExecutionDbo(
+            workflow_name="nightly", trigger_type="cron", status="success"
+        ),
     )
     with mock.patch.object(runner, "enqueue") as enqueue:
         assert runner.run("nightly", trigger_type="cron", execution_id=done_id) is True
@@ -297,7 +395,9 @@ def test_redelivered_execution_skips_completed_and_cleans_crashed_running_steps(
     # 2. Redelivery of a crashed mid-run execution purges orphaned step rows before re-running
     crashed_id = _add_dbo(
         runner,
-        WorkflowExecutionDbo(workflow_name="nightly", trigger_type="cron", status="running"),
+        WorkflowExecutionDbo(
+            workflow_name="nightly", trigger_type="cron", status="running"
+        ),
     )
     _add_dbo(
         runner,
@@ -306,7 +406,9 @@ def test_redelivered_execution_skips_completed_and_cleans_crashed_running_steps(
         ),
     )
     with mock.patch.object(runner, "enqueue"):
-        assert runner.run("nightly", trigger_type="cron", execution_id=crashed_id) is True
+        assert (
+            runner.run("nightly", trigger_type="cron", execution_id=crashed_id) is True
+        )
     execution, steps = _execution(runner, crashed_id)
     assert execution.status == "success"
     assert steps == [("a", "success"), ("b", "success")]
@@ -318,15 +420,21 @@ def test_runs_of_the_same_workflow_wait_for_each_other(runner: WorkflowRunner) -
     first_id, second_id = (
         _add_dbo(
             runner,
-            WorkflowExecutionDbo(workflow_name="by_hand", trigger_type="manual", status="queued"),
+            WorkflowExecutionDbo(
+                workflow_name="by_hand", trigger_type="manual", status="queued"
+            ),
         )
         for _ in range(2)
     )
-    first = threading.Thread(target=runner.run, args=("by_hand",), kwargs={"execution_id": first_id})
+    first = threading.Thread(
+        target=runner.run, args=("by_hand",), kwargs={"execution_id": first_id}
+    )
     first.start()
     assert started.wait(10)
 
-    second = threading.Thread(target=runner.run, args=("by_hand",), kwargs={"execution_id": second_id})
+    second = threading.Thread(
+        target=runner.run, args=("by_hand",), kwargs={"execution_id": second_id}
+    )
     second.start()
     second.join(1)
     # still waiting for the lock, so not started
@@ -348,28 +456,86 @@ def test_run_unknown_workflow_raises(runner: WorkflowRunner) -> None:
     "scheduler, workflow",
     [
         ("native", {"trigger": {"type": "hourly"}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "cron", "cron": "0 2 * *"}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "cron", "cron": "99 2 * * *"}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "cron", "cron": "foo * * * *"}, "steps": [{"action": "a"}]}),
+        (
+            "native",
+            {
+                "trigger": {"type": "cron", "cron": "0 2 * *"},
+                "steps": [{"action": "a"}],
+            },
+        ),
+        (
+            "native",
+            {
+                "trigger": {"type": "cron", "cron": "99 2 * * *"},
+                "steps": [{"action": "a"}],
+            },
+        ),
+        (
+            "native",
+            {
+                "trigger": {"type": "cron", "cron": "foo * * * *"},
+                "steps": [{"action": "a"}],
+            },
+        ),
         ("native", {"trigger": {"type": "interval"}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "interval", "interval_s": None}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "interval", "interval_s": "abc"}, "steps": [{"action": "a"}]}),
-        ("kubernetes", {"trigger": {"type": "interval", "interval_s": 5}, "steps": [{"action": "a"}]}),
+        (
+            "native",
+            {
+                "trigger": {"type": "interval", "interval_s": None},
+                "steps": [{"action": "a"}],
+            },
+        ),
+        (
+            "native",
+            {
+                "trigger": {"type": "interval", "interval_s": "abc"},
+                "steps": [{"action": "a"}],
+            },
+        ),
+        (
+            "kubernetes",
+            {
+                "trigger": {"type": "interval", "interval_s": 5},
+                "steps": [{"action": "a"}],
+            },
+        ),
         ("native", {"trigger": {"type": "manual"}, "steps": []}),
         ("native", {"trigger": {"type": "manual"}, "steps": [{"action": "nope"}]}),
-        ("native", {"trigger": {"type": "manual"}, "steps": [{"action": "a", "args": ["not-a-dict"]}]}),
-        ("native", {"trigger": {"type": "workflow_success", "workflow": "missing"}, "steps": [{"action": "a"}]}),
-        ("native", {"trigger": {"type": "workflow_success", "workflow": "bad"}, "steps": [{"action": "a"}]}),
+        (
+            "native",
+            {
+                "trigger": {"type": "manual"},
+                "steps": [{"action": "a", "args": ["not-a-dict"]}],
+            },
+        ),
+        (
+            "native",
+            {
+                "trigger": {"type": "workflow_success", "workflow": "missing"},
+                "steps": [{"action": "a"}],
+            },
+        ),
+        (
+            "native",
+            {
+                "trigger": {"type": "workflow_success", "workflow": "bad"},
+                "steps": [{"action": "a"}],
+            },
+        ),
     ],
 )
-def test_validate_rejects_bad_config(runner: WorkflowRunner, scheduler: str, workflow: dict) -> None:
+def test_validate_rejects_bad_config(
+    runner: WorkflowRunner, scheduler: str, workflow: dict
+) -> None:
     runner.config.scheduler = scheduler
     runner.workflows = {"bad": workflow}
     with pytest.raises(ValueError):
         runner.validate()
 
 
-def test_validate_rejects_negative_history_retention_hours(runner: WorkflowRunner) -> None:
+def test_validate_rejects_negative_history_retention_hours(
+    runner: WorkflowRunner,
+) -> None:
     runner.config.history_retention_hours = -1
     with pytest.raises(ValueError, match="history_retention_hours"):
         runner.validate()
@@ -384,8 +550,14 @@ def test_workflow_config_instances_do_not_share_mutable_defaults() -> None:
 
 def test_validate_rejects_workflow_success_cycle(runner: WorkflowRunner) -> None:
     runner.workflows = {
-        "x": {"trigger": {"type": "workflow_success", "workflow": "y"}, "steps": [{"action": "a"}]},
-        "y": {"trigger": {"type": "workflow_success", "workflow": "x"}, "steps": [{"action": "a"}]},
+        "x": {
+            "trigger": {"type": "workflow_success", "workflow": "y"},
+            "steps": [{"action": "a"}],
+        },
+        "y": {
+            "trigger": {"type": "workflow_success", "workflow": "x"},
+            "steps": [{"action": "a"}],
+        },
     }
     with pytest.raises(ValueError, match="cycle"):
         runner.validate()
@@ -428,7 +600,9 @@ def test_render_cronjobs_sanitizes_names_uses_subpath_and_supports_enqueue() -> 
     nightly = manifests[0]
     assert nightly["metadata"]["name"] == "moat-workflow-nightly"
     assert nightly["spec"]["schedule"] == "0 2 * * 1"
-    container = nightly["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
+    container = nightly["spec"]["jobTemplate"]["spec"]["template"]["spec"][
+        "containers"
+    ][0]
     assert container["args"] == ["run-workflow", "--name", "nightly", "--enqueue"]
     assert container["volumeMounts"] == [
         {

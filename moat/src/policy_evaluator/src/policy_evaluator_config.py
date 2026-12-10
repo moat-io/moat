@@ -7,6 +7,8 @@ class PolicyEvaluatorConfig(AppConfigModelBase):
     batch_size: int = 500
     platform: str = "trino"
     opa_batch_path: str = "/v1/data/moat/trino/batch"
+    evaluate_columns: bool = False
+    opa_column_mask_batch_path: str = "/v1/data/moat/trino/batchcolumnmask"
     # comma separated user_names evaluated individually instead of by cohort
     special_users: str = ""
     # number of concurrent OPA batch requests

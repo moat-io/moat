@@ -209,6 +209,67 @@ def test_filter_tables_batch_fails_instead_of_allowing_nothing(status: int, body
 
 
 @responses.activate
+def test_column_masks_batch_returns_masked_indexes():
+    responses.add(
+        responses.POST,
+        "http://localhost:8181/v1/data/moat/trino/batchcolumnmask",
+        match=[
+            matchers.json_params_matcher(
+                {
+                    "input": {
+                        "action": {
+                            "operation": "SelectFromColumns",
+                            "filterResources": [
+                                {
+                                    "column": {
+                                        "catalogName": "c",
+                                        "schemaName": "s",
+                                        "tableName": "t",
+                                        "columnName": "id",
+                                    }
+                                },
+                                {
+                                    "column": {
+                                        "catalogName": "c",
+                                        "schemaName": "s",
+                                        "tableName": "t",
+                                        "columnName": "secret",
+                                    }
+                                },
+                            ],
+                        },
+                        "context": {
+                            "identity": {"user": "alice"},
+                            "softwareStack": {"Version": "0.1.0"},
+                        },
+                    }
+                }
+            )
+        ],
+        json={"result": [{"index": 1, "viewExpression": {"expression": "NULL"}}]},
+        status=200,
+    )
+    masked = OpaClient().column_masks_batch(
+        "alice", [("c", "s", "t", "id"), ("c", "s", "t", "secret")]
+    )
+    assert masked == {1}
+    assert responses.calls[0].request.params == {"strict-builtin-errors": "true"}
+
+
+@pytest.mark.parametrize("body", [{}, {"result": [{"index": 5}]}])
+@responses.activate
+def test_column_masks_batch_fails_closed_for_undefined_or_invalid_result(body):
+    responses.add(
+        responses.POST,
+        "http://localhost:8181/v1/data/moat/trino/batchcolumnmask",
+        json=body,
+        status=200,
+    )
+    with pytest.raises((RuntimeError, ValueError)):
+        OpaClient().column_masks_batch("alice", [("c", "s", "t", "id")])
+
+
+@responses.activate
 def test_filter_schema():
     responses.add(
         responses.POST,

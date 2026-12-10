@@ -6,6 +6,11 @@ stored in the Moat PostgreSQL database in `policy_evaluator_results`; consumers
 can query this table instead of requesting the current set of grants from OPA.
 The snapshot is refreshed each time the evaluator runs.
 
+An optional column pass records the columns allowed by `batchcolumnmask` for
+adapters that can enforce column grants. See
+[Access-control adapters](adapters.md) for how those ACL rows are synchronized
+to a target system.
+
 ## How it works
 
 For the configured `policy_evaluator.platform`, the evaluator:
