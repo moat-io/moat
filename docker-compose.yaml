@@ -193,6 +193,11 @@ services:
       - ./moat/config/:/app/moat/config
       - ./opa/:/opt/moat/opa
       - ./instance/moat_worker/bundles:/opt/moat/bundles
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8000/healthz/" ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
 
   redis:
     image: redis:7.4-alpine
@@ -204,9 +209,12 @@ services:
     command: ["start-workflow-worker"]
     environment:
       CONFIG_FILE_PATH: config/config.docker.yaml
+    # refreshes the bundle and evaluates policy when it changed (config.docker.yaml)
     depends_on:
-      - redis
-      - moat
+      redis:
+        condition: service_started
+      moat:
+        condition: service_healthy
     volumes:
       - ./moat/config/:/app/moat/config
       - ./opa/:/opt/moat/opa

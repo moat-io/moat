@@ -1,4 +1,4 @@
-# docker-compose.local.yaml: the whole flow in containers, on the performance dataset.
+# docker-compose.performance.yaml: the whole flow in containers, on the performance dataset.
 # Paths are inside the image (/app/moat), so this builds on config.docker.yaml rather than
 # config.local.yaml, whose paths are relative to the repo root.
 config.base: config/config.docker.yaml

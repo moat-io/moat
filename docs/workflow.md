@@ -1,19 +1,10 @@
 # Workflows: config-driven, trigger-started jobs
 
-Inspired by [riberry](https://github.com/srafehi/riberry) (Celery-driven workflow management).
 A workflow is defined in config. A trigger starts it, its steps run in order on a Celery worker,
 and every execution and step is recorded in the database.
 
 Workflows replace moat's old worker loop. Without `workflow.workflows` in config, moat runs
 `refresh_bundle` every minute, `clean_up_bundles` hourly and `clean_up_workflow_history` daily.
-
-| riberry | moat |
-|---|---|
-| Job (form + inputs) | `workflow.workflows.<name>` in config |
-| JobSchedule (cron) | `trigger` (cron, interval, bundle_change, manual) |
-| JobExecution | `workflow_executions` row |
-| Step / stream | `workflow_step_executions` row |
-| Celery app + poller | Celery worker + Celery beat |
 
 ## Defining a workflow
 
@@ -184,13 +175,20 @@ policy, committed in `moat/seed_data/performance` (regenerate with
 ./scripts/start_workflows.sh      # second terminal: celery beat + worker on config.local.yaml
 ```
 
-**In containers, end to end** (`docker-compose.local.yaml`, `config.local.docker.yaml`):
+**In containers, end to end:**
 ```bash
-./scripts/start_docker.sh         # builds the image, starts postgres, redis, moat, worker, scheduler
-./scripts/start_docker.sh logs    # follow the worker and scheduler
+./scripts/start_docker.sh                  # docker-compose.yaml, small seed, UI on :8001
+./scripts/start_docker.sh --performance    # docker-compose.performance.yaml, 1,244 users / 12,245 tables, UI on :8000
+./scripts/start_docker.sh [--performance] logs   # follow the worker and scheduler
 ```
-The `moat` container migrates, seeds and serves http://localhost:8000; the worker refreshes the
-bundle every 30s and evaluates policy in the same run when the bundle changed.
+| | `docker-compose.yaml` (default) | `docker-compose.performance.yaml` |
+|---|---|---|
+| Data | `moat/seed_data`, policies in `opa/` | `moat/seed_data/performance` and its mock policy |
+| Config | `config.docker.yaml` | `config.docker.performance.yaml` |
+| Stack | the shared dev stack (OPA, Trino, Keycloak, ...); the script starts only moat, its worker, scheduler and their dependencies | postgres (5433), redis (6380), moat, worker, scheduler; torn down and fresh on every start |
+
+In both, the `moat` container migrates, seeds and serves the UI; the worker refreshes the bundle
+every 30s and evaluates policy in the same run when the bundle changed.
 
 Other commands:
 

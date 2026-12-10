@@ -1,9 +1,10 @@
 #!/bin/bash
-# The whole flow in containers from docker-compose.local.yaml: postgres, redis, the moat UI (which
-# migrates and seeds the performance dataset on start), and the celery workflow worker and
-# scheduler that refresh the bundle and evaluate policy. Tears down first, so every start is fresh.
-#   ./scripts/start_docker.sh        # then open http://localhost:8000/workflows/
-#   ./scripts/start_docker.sh logs   # follow the worker and scheduler logs
+# The whole flow in containers: postgres, redis, the moat UI (which migrates and seeds on start), and
+# the celery workflow worker and scheduler that refresh the bundle and evaluate policy.
+#   ./scripts/start_docker.sh                   # docker-compose.yaml, small seed, http://localhost:8001/workflows/
+#   ./scripts/start_docker.sh --performance     # docker-compose.performance.yaml, torn down and fresh,
+#                                               # 1,244 users / 12,245 tables, http://localhost:8000/workflows/
+#   ./scripts/start_docker.sh [--performance] logs   # follow the worker and scheduler logs
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,19 +13,34 @@ if command -v podman-compose >/dev/null; then
 else
   COMPOSE="docker compose"
 fi
-COMPOSE="$COMPOSE -p moat_local -f docker-compose.local.yaml"
 
-if [ "${1:-}" = "logs" ]; then
-  exec $COMPOSE logs -f workflow_worker workflow_scheduler
+mode=""
+if [ "${1:-}" = "--performance" ]; then
+  mode="--performance "
+  shift
+  COMPOSE="$COMPOSE -p moat_local -f docker-compose.performance.yaml"
+  services=(moat workflow_worker workflow_scheduler)
+  port=8000
+else
+  # only moat's part of the shared dev stack, which also runs trino, keycloak and others
+  COMPOSE="$COMPOSE -f docker-compose.yaml"
+  services=(moat moat_workflow_worker moat_workflow_scheduler mock_api)
+  port=8001
 fi
 
-$COMPOSE down -v
-$COMPOSE up -d --build
+if [ "${1:-}" = "logs" ]; then
+  exec $COMPOSE logs -f "${services[@]:1:2}"
+fi
+
+if [ -n "$mode" ]; then
+  $COMPOSE down -v
+fi
+$COMPOSE up -d --build "${services[@]}"
 
 echo "Waiting for moat to migrate, seed and start..."
 for _ in $(seq 1 90); do
-  if curl -sf http://localhost:8000/healthz/ >/dev/null; then
-    echo "moat is up: http://localhost:8000/workflows/ (workflow logs: $0 logs)"
+  if curl -sf "http://localhost:$port/healthz/" >/dev/null; then
+    echo "moat is up: http://localhost:$port/workflows/ (workflow logs: $0 ${mode}logs)"
     exit 0
   fi
   sleep 2

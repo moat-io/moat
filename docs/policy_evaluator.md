@@ -125,7 +125,7 @@ The evaluator is suitable for scheduled execution, such as a Kubernetes
 ## Running on bundle change
 
 Add `evaluate_policy` as a step after `refresh_bundle` with `when: bundle_change`
-(see [Workflows](../newFeature.md)). The refresh fires `bundle_change` only when it
+(see [Workflows](workflow.md)). The refresh fires `bundle_change` only when it
 generated a new bundle, so the evaluation runs once per change; otherwise the step
 and the run are recorded as skipped. Only one run of the workflow happens at a
 time, and triggers that arrive during it are folded into a single queued run:

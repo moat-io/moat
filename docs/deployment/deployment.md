@@ -42,7 +42,7 @@ The api server runs under `uwsgi` it can be started with the following command
 ```
 
 ## Workflows (Celery worker and beat)
-Background work runs as workflows (see [Workflows](../../newFeature.md)): a Celery worker runs them and
+Background work runs as workflows (see [Workflows](../workflow.md)): a Celery worker runs them and
 Celery beat starts the scheduled ones. By default `refresh_bundle` runs every minute and `clean_up_bundles`
 hourly. Both need Redis (`workflow.broker_url`).
 

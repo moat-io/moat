@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tear down and start a fresh local postgres (localhost:5433) and redis (localhost:6380) from
-# docker-compose.local.yaml, separate from the shared stack's containers. Only those two: moat
-# itself runs from the repo with the other scripts (scripts/start_docker.sh runs it in containers).
+# docker-compose.performance.yaml, separate from the shared stack's containers. Only those two: moat
+# itself runs from the repo with the other scripts (scripts/start_docker.sh --performance runs it in containers).
 #   ./scripts/start_local.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,7 +11,7 @@ if command -v podman-compose >/dev/null; then
 else
   COMPOSE="docker compose"; ENGINE="docker"
 fi
-COMPOSE="$COMPOSE -p moat_local -f docker-compose.local.yaml"
+COMPOSE="$COMPOSE -p moat_local -f docker-compose.performance.yaml"
 
 # -v drops the data too, so every start is empty
 $COMPOSE down -v

@@ -277,7 +277,8 @@ class BundleService:
         opa_bundle: OpaBundleDbo = (
             session.query(OpaBundleDbo)
             .filter(OpaBundleDbo.platform == platform)
-            .order_by(OpaBundleDbo.record_updated_date.desc())
+            # MySQL dates have second precision, so bundles built in the same second tie
+            .order_by(OpaBundleDbo.record_updated_date.desc(), OpaBundleDbo.opa_bundle_id.desc())
             .first()
         )
         if opa_bundle:

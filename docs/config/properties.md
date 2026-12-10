@@ -401,7 +401,7 @@ steps. Queued and running runs are never deleted.
 
 Workflows by name, each a `trigger` and a list of `steps`. Setting this
 replaces the defaults, so keep a `refresh_bundle` workflow when overriding it.
-See [Workflows](../../newFeature.md).
+See [Workflows](../workflow.md).
 
 ## `trino_client.host`
 * Type: `string`
