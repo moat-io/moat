@@ -2,8 +2,25 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Tuple
 
-from models import PolicyEvaluatorResultDbo
-from sqlalchemy import desc, or_
+from models import OpaBundleDbo, PolicyEvaluatorResultDbo
+from sqlalchemy import (
+    Column,
+    MetaData,
+    String,
+    Table,
+    and_,
+    delete,
+    desc,
+    false,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    text,
+    true,
+    update,
+)
 from sqlalchemy.orm import Query
 
 from .repository_base import RepositoryBase
@@ -87,6 +104,7 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
         platform: str,
         action: str,
         grants: list[Tuple[str, str]],
+        opa_bundle: OpaBundleDbo,
     ) -> MergeResultCounts:
         """
         Reconcile the stored evaluation results for a given platform/action with
@@ -97,48 +115,116 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
         * grants present but previously soft-deleted are reactivated
         * stored active grants no longer present are soft-deleted
 
-        Any change to an existing row is a plain UPDATE, so the Postgres
-        record_updated_date trigger stamps a fresh date on it.
+        Changed rows explicitly set record_updated_date (covering MySQL as well as
+        Postgres's BEFORE UPDATE trigger) and record the bundle that produced the change.
         """
-        counts: MergeResultCounts = MergeResultCounts()
-
-        desired: set[Tuple[str, str]] = set(grants)
-
-        existing: list[PolicyEvaluatorResultDbo] = (
-            session.query(PolicyEvaluatorResultDbo)
-            .filter(
-                PolicyEvaluatorResultDbo.platform == platform,
-                PolicyEvaluatorResultDbo.action == action,
-            )
-            .all()
+        # set based, as millions of grants are too many to load as ORM objects
+        results = PolicyEvaluatorResultDbo.__table__
+        staged = Table(
+            "tmp_policy_evaluator_grants",
+            MetaData(),
+            Column("principal_fq_name", String(512)),
+            Column("resource_fq_name", String(512)),
+            prefixes=["TEMPORARY"],
         )
-        existing_by_key: dict[Tuple[str, str], PolicyEvaluatorResultDbo] = {
-            (row.principal_fq_name, row.resource_fq_name): row for row in existing
-        }
-
-        # insert / reactivate
-        for key in desired:
-            row: PolicyEvaluatorResultDbo | None = existing_by_key.get(key)
-            if row is None:
-                principal_fq_name, resource_fq_name = key
-                session.add(
-                    PolicyEvaluatorResultDbo(
-                        principal_fq_name=principal_fq_name,
-                        resource_fq_name=resource_fq_name,
-                        platform=platform,
-                        action=action,
-                        active=True,
-                    )
+        connection = session.connection()
+        is_mysql: bool = connection.dialect.name == "mysql"
+        if is_mysql:
+            # DROP TEMPORARY TABLE avoids MySQL's implicit transaction commit on plain DROP TABLE,
+            # and an inline prefix index avoids O(N^2) nested-loop scans on EXISTS checks.
+            connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
+            connection.execute(
+                text(
+                    f"CREATE TEMPORARY TABLE {staged.name} ("
+                    "principal_fq_name VARCHAR(512), "
+                    "resource_fq_name VARCHAR(512), "
+                    "INDEX ix_tmp_pe_grants (principal_fq_name(255), resource_fq_name(255))"
+                    ")"
                 )
-                counts.inserted += 1
-            elif not row.active:
-                row.active = True
-                counts.reactivated += 1
+            )
+        else:
+            staged.drop(connection, checkfirst=True)
+            staged.create(connection)
 
-        # soft-delete grants that are no longer allowed
-        for key, row in existing_by_key.items():
-            if key not in desired and row.active:
-                row.active = False
-                counts.deactivated += 1
+        try:
+            rows: set[Tuple[str, str]] = set(grants)
+            if connection.dialect.name == "postgresql":
+                with connection.connection.cursor() as cursor:
+                    with cursor.copy(
+                        f"COPY {staged.name} (principal_fq_name, resource_fq_name) FROM STDIN"
+                    ) as copy:
+                        for row in rows:
+                            copy.write_row(row)
+                # temp tables are never auto-analyzed, and stale stats on the results table
+                # make the planner pick a nested loop over millions of rows
+                connection.execute(text(f"ANALYZE {staged.name}, {results.name}"))
+            elif rows:
+                connection.execute(
+                    staged.insert(),
+                    [{"principal_fq_name": p, "resource_fq_name": r} for p, r in rows],
+                )
 
-        return counts
+            def is_staged(row):
+                return (
+                    select(1)
+                    .select_from(staged)
+                    .where(
+                        staged.c.principal_fq_name == row.c.principal_fq_name,
+                        staged.c.resource_fq_name == row.c.resource_fq_name,
+                    )
+                    .exists()
+                )
+
+            in_scope = and_(results.c.platform == platform, results.c.action == action)
+            bundle = {
+                "bundle_e_tag": opa_bundle.e_tag,
+                "bundle_policy_hash": opa_bundle.policy_hash,
+            }
+            counts: MergeResultCounts = MergeResultCounts()
+            counts.deactivated = connection.execute(
+                update(results)
+                .where(in_scope, results.c.active == true(), ~is_staged(results))
+                .values(active=False, record_updated_date=func.now(), **bundle)
+            ).rowcount
+            counts.reactivated = connection.execute(
+                update(results)
+                .where(in_scope, results.c.active == false(), is_staged(results))
+                .values(active=True, record_updated_date=func.now(), **bundle)
+            ).rowcount
+            # drop staged grants that already have a row, so the insert below never reads the table
+            # it writes to (with stale stats that plans a scan of the growing table per inserted row)
+            connection.execute(
+                delete(staged).where(
+                    select(1)
+                    .select_from(results)
+                    .where(
+                        in_scope,
+                        results.c.principal_fq_name == staged.c.principal_fq_name,
+                        results.c.resource_fq_name == staged.c.resource_fq_name,
+                    )
+                    .exists()
+                )
+            )
+            counts.inserted = connection.execute(
+                # SQLAlchemy reports -1 for an INSERT's rowcount unless asked to keep it
+                insert(results)
+                .execution_options(preserve_rowcount=True)
+                .from_select(
+                    ["principal_fq_name", "resource_fq_name", "platform", "action", "active", *bundle],
+                    select(
+                        staged.c.principal_fq_name,
+                        staged.c.resource_fq_name,
+                        literal(platform),
+                        literal(action),
+                        true(),
+                        literal(opa_bundle.e_tag),
+                        literal(opa_bundle.policy_hash),
+                    ),
+                )
+            ).rowcount
+            return counts
+        finally:
+            if is_mysql:
+                connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
+            else:
+                staged.drop(connection, checkfirst=True)

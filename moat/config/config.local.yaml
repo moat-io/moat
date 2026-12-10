@@ -1,0 +1,36 @@
+config.base: moat/config/config.yaml
+
+# the postgres and redis started by scripts/start_local.sh
+database.port: "5433"
+workflow.broker_url: redis://localhost:6380/0
+
+# the performance dataset (1,244 users, 12,245 tables) and its mock policy; config.local.small.yaml
+# uses moat/seed_data and the policies in opa/ instead
+database.seed_data_path: moat/seed_data/performance
+bundle_generator.static_rego_file_path: moat/seed_data/performance/opa
+
+# the evaluator starts its own OPA on the evaluated bundle; batches of 500 tables need more than 0.1s
+opa_client.timeout_seconds: "60"
+# every OPA request and response is logged at INFO, hundreds of KB per evaluation
+logger.opa_client_level: "WARNING"
+
+# keep an hour of workflow history locally; clean_up_workflow_history deletes older runs
+workflow.history_retention_hours: "1"
+
+# scripts/start_workflows.sh: refresh the bundle often, and evaluate in the same run only
+# when the refresh built a new bundle
+workflow.workflows:
+  refresh_bundle:
+    trigger: {type: interval, interval_s: 30}
+    steps:
+      - action: refresh_bundle
+      - action: evaluate_policy
+        when: bundle_change
+  clean_up_bundles:
+    trigger: {type: cron, cron: "0 * * * *"}
+    steps:
+      - action: clean_up_bundles
+  clean_up_workflow_history:
+    trigger: {type: cron, cron: "*/5 * * * *"}
+    steps:
+      - action: clean_up_workflow_history

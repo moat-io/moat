@@ -10,19 +10,49 @@ The snapshot is refreshed each time the evaluator runs.
 
 For the configured `policy_evaluator.platform`, the evaluator:
 
-1. Loads active principals and resources belonging to that platform.
-2. Selects table resources whose fully qualified name has the form
-   `catalog.schema.table`.
-3. For each principal, sends the tables to OPA in batches of
-   `policy_evaluator.batch_size` (default `500`). It evaluates the `FilterTables`
-   operation at `policy_evaluator.opa_batch_path` (default
-   `/v1/data/moat/trino/batch`); OPA returns the indices of tables allowed for
-   that principal.
-4. Reconciles the allowed principal/table pairs with the database rows for the
+1. Loads the principals, data objects and rego files from the platform's
+   current OPA bundle (the latest row in `opa_bundles`), so grouping uses
+   exactly what OPA evaluates against. `None` principals are dropped and every
+   principal must have a `groups` list. Principal `fq_name`s are looked up in the database by
+   `user_name`; principals missing from the database are skipped. Table
+   resources (`catalog.schema.table`) for the platform come from the database.
+2. Collects every quoted string in the rego, lowercased, as the policy's
+   literals.
+3. Groups users and tables into profiles that OPA cannot tell apart:
+   - user key: the user name if it is a literal or not lowercase, plus the
+     whole principal with every list sorted;
+   - table key: the table name if its full or short name is a literal or it is
+     not lowercase, plus the catalog, the schema and the whole data object with
+     every list sorted.
+
+   The first member in sorted order represents its profile. Each profile with
+   more than one member also contributes a sample, preferring a member whose
+   lists are in a different order from the representative's. Users listed in
+   `policy_evaluator.special_users` always get a profile of their own.
+4. Starts a private OPA serving exactly the current bundle
+   (`policy_evaluator.opa: private`, the default; `shared` uses `opa_client.*`
+   instead) and sends every representative and sample user to it with every
+   representative and sample table, in batches of `policy_evaluator.batch_size`
+   (default `500`), with up to `policy_evaluator.max_workers` (default `4`)
+   requests in flight. It evaluates the `FilterTables` operation at
+   `policy_evaluator.opa_batch_path` (default `/v1/data/moat/trino/batch`) with
+   strict builtin errors; a failed request or an undefined result fails the run.
+   OPA returns the indices of allowed tables.
+5. Self-checks the grouping: every sample must get exactly its
+   representative's decisions. If not, the run fails before writing anything,
+   listing up to 10 mismatches. The policy then depends on something grouping
+   ignores (a name or list order); set `policy_evaluator.group_profiles: "false"`
+   to evaluate every user against every table. The check samples one extra
+   member per profile, so it is strong but not a full proof.
+6. Copies each table profile's result to all of its tables, then each user
+   profile's result to all of its users.
+7. Reconciles the allowed principal/table pairs with the database rows for the
    configured platform and action:
    - new grants are inserted;
    - grants that become allowed again are reactivated;
    - grants no longer allowed are soft-deleted by setting `active = false`.
+
+   Inserted and changed rows record the bundle's `e_tag` and `policy_hash`.
 
 Rows are not physically deleted when a grant is revoked. Updates to existing
 rows refresh `record_updated_date`; `record_created_date` remains the time the
@@ -39,9 +69,16 @@ Moat database. Each row represents one principal/resource grant:
 | `resource_fq_name` | Fully qualified table resource name. |
 | `platform` | Platform evaluated, configured by `policy_evaluator.platform`. |
 | `action` | OPA operation evaluated (`FilterTables`). |
+| `bundle_e_tag` | ETag of the bundle that produced the row's last change. |
+| `bundle_policy_hash` | Policy hash of that bundle. |
 | `active` | Whether the grant is currently allowed; revoked grants are retained with `false`. |
 | `record_created_date` | When the row was first created. |
 | `record_updated_date` | When the row was last changed. |
+
+Indexes back the ACL API's queries: `(record_created_date, id)` for the default
+sort and `newer_than`, `resource_fq_name` for the resource prefix filter, and on
+PostgreSQL trigram (`pg_trgm`) indexes on `principal_fq_name` and
+`resource_fq_name` for search. Search is unindexed on MySQL.
 
 For example, query current grants with:
 
@@ -117,9 +154,46 @@ or in a container:
 The evaluator is suitable for scheduled execution, such as a Kubernetes
 `CronJob`, to keep the stored snapshot current.
 
+## Running on bundle change
+
+Add `evaluate_policy` as a step after `refresh_bundle` with `when: bundle_change`
+(see [Workflows](workflow.md)). The refresh fires `bundle_change` only when it
+generated a new bundle, so the evaluation runs once per change; otherwise the step
+and the run are recorded as skipped. Only one run of the workflow happens at a
+time, and triggers that arrive during it are folded into a single queued run:
+
+```yaml
+workflow.workflows:
+  refresh_bundle:
+    trigger: {type: cron, cron: "* * * * *"}
+    steps:
+      - action: refresh_bundle
+      - action: evaluate_policy
+        when: bundle_change
+```
+
+## Checking grouping against a mock bundle
+
+`moat/src/_scripts/gen_mock_bundle.py` writes a synthetic bundle (`.manifest`,
+`policy.rego` in package `moat.trino`, `data.json`) whose policy depends on
+user and table names, a catalog, a schema and a user's first Area. With
+`--check` it starts a local `opa` on the bundle, runs the evaluator, compares 40
+sampled users with an ungrouped OPA run, and confirms that a user with the same
+Areas in reverse order makes the self-check fail:
+
+```bash
+PYTHONPATH=moat/src CONFIG_FILE_PATH=moat/config/config.yaml \
+  python moat/src/_scripts/gen_mock_bundle.py /tmp/mock_bundle --check
+```
+
+Expected log: `Grouped 1,244 users into 338 user profiles; 336,182 OPA checks
+instead of 15,232,780`, which is (338 + 69) × (460 + 366) evaluated pairs.
+
 ## Configuration
 
 See [Configuration Properties](config/properties.md) for
 `policy_evaluator.batch_size`, `policy_evaluator.platform`,
-`policy_evaluator.opa_batch_path`, `role_mapper.max_users_per_role`, and
+`policy_evaluator.opa_batch_path`, `policy_evaluator.special_users`,
+`policy_evaluator.group_profiles`, `policy_evaluator.opa`,
+`policy_evaluator.max_workers`, `role_mapper.max_users_per_role` and
 `role_mapper.max_resources_per_role`.

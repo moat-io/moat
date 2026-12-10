@@ -12,7 +12,7 @@ from models import (
     PrincipalStagingDbo,
 )
 from sqlalchemy import and_, desc, or_, union_all
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import Query, selectinload
 from sqlalchemy.sql import func, text
 
 from .repository_base import RepositoryBase
@@ -43,8 +43,21 @@ class PrincipalRepository(RepositoryBase):
         return query.count(), query.all()
 
     @staticmethod
+    def get_fq_names_by_user_name(session) -> dict[str, str]:
+        # active rows sort last so they win when a user_name is reused
+        rows = session.query(PrincipalDbo.user_name, PrincipalDbo.fq_name).order_by(
+            PrincipalDbo.active
+        )
+        return {user_name: fq_name for user_name, fq_name in rows}
+
+    @staticmethod
     def get_all_active(session) -> Tuple[int, list[PrincipalDbo]]:
-        query: Query = session.query(PrincipalDbo).filter(PrincipalDbo.active == True)
+        query: Query = (
+            session.query(PrincipalDbo)
+            .filter(PrincipalDbo.active == True)
+            # one query per batch rather than per principal; fq_name is unindexed
+            .options(selectinload(PrincipalDbo.attributes), selectinload(PrincipalDbo.groups))
+        )
         return query.count(), query.all()
 
     @staticmethod

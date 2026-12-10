@@ -336,6 +336,37 @@ The timeout in seconds for OPA client requests.
 The number of resources sent to OPA's batch endpoint in a single request when
 evaluating policy.
 
+## `policy_evaluator.group_profiles`
+* Type: `boolean`
+* Default: `true`
+* Example: `"false"`
+
+When enabled, the policy evaluator groups users and tables that OPA cannot tell
+apart into profiles and evaluates one representative and one sample of each.
+Set it to `false` when the self-check fails, to evaluate every user against
+every table.
+
+## `policy_evaluator.opa`
+* Type: `enum`
+* Values: `private`, `shared`
+* Default: `private`
+* Example: `shared`
+
+`private` starts a local OPA (`opa` on the PATH) serving exactly the bundle
+being evaluated, and stops it before the results are written. The results then
+always match the bundle recorded on them, and the OPA serving Trino takes none
+of the load. `shared` queries the OPA configured by `opa_client.*`.
+
+## `policy_evaluator.max_workers`
+* Type: `integer`
+* Default: `4`
+* Example: `8`
+
+The number of OPA batch requests the policy evaluator sends concurrently, in
+both `private` and `shared` mode. Size it to the cores available to OPA: more
+than that does not go faster. With `shared`, keep it low enough to leave the
+OPA serving Trino room for its own requests.
+
 ## `policy_evaluator.opa_batch_path`
 * Type: `path`
 * Default: `/v1/data/moat/trino/batch`
@@ -350,6 +381,16 @@ The OPA API path for the batch endpoint used by the policy evaluator's
 * Example: `trino`
 
 The platform whose resources are evaluated by the policy evaluator.
+
+## `policy_evaluator.special_users`
+* Type: `string`
+* Default: `""`
+* Example: `alice,bob`
+
+Comma separated `user_name`s the policy evaluator always evaluates on their
+own instead of sharing the result of their profile. Names that appear as
+strings in the policy, or that are not lowercase, are already evaluated on
+their own; use this for any other user whose access the policy decides by name.
 
 ## `role_mapper.max_resources_per_role`
 * Type: `integer`
@@ -406,3 +447,38 @@ A JWT token used to authenticate with Trino. If this is supplied, then password 
 * Example: `true|false`
 
 If set to false, disables SSL hostname verification
+
+## `workflow.broker_url`
+* Type: `string`
+* Default: `redis://localhost:6379/0`
+* Example: `redis://moat-redis:6379/0`
+
+The Celery broker that queues workflow runs.
+
+## `workflow.history_retention_hours`
+* Type: `integer`
+* Default: `720` (30 days)
+* Example: `"1"`
+
+How long workflow run history is kept, in hours. The `clean_up_workflow_history`
+action (run daily by default) deletes finished runs older than this, with their
+steps. Queued and running runs are never deleted.
+
+## `workflow.scheduler`
+* Type: `enum`
+* Values: `native`, `kubernetes`
+* Default: `native`
+* Example: `kubernetes`
+
+`native` has Celery beat start `cron` and `interval` workflows.
+`kubernetes` leaves `cron` workflows to CronJobs printed by
+`cli render-workflow-cronjobs`.
+
+## `workflow.workflows`
+* Type: `map`
+* Default: `refresh_bundle` every minute, `clean_up_bundles` hourly and `clean_up_workflow_history` daily
+* Example: see `moat/config/config.yaml`
+
+Workflows by name, each a `trigger` and a list of `steps`. Setting this
+replaces the defaults, so keep a `refresh_bundle` workflow when overriding it.
+See [Workflows](../workflow.md).

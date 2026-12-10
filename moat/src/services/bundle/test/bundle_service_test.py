@@ -261,3 +261,35 @@ def test_refresh_bundle_refreshes_all_supported_platforms(database: Database):
 
     assert mock_requires_refresh.call_count == 2
     assert mock_generate_bundle.call_count == 2
+
+
+def test_refresh_bundle_raises_after_attempting_all_platforms(database: Database):
+    import pytest
+
+    event_logger = mock.Mock()
+    mock_bundle = mock.Mock(e_tag="etag-trino", policy_hash="hash-trino")
+
+    def generate_side_effect(session, platform):
+        if platform == "spark":
+            raise RuntimeError("opa build failed")
+        return mock_bundle
+
+    with (
+        mock.patch(
+            "services.bundle.src.bundle_service.BundleGenerator.get_supported_platforms",
+            return_value=["spark", "trino"],
+        ),
+        mock.patch.object(BundleService, "bundle_requires_refresh", return_value=True),
+        mock.patch.object(
+            BundleService, "generate_bundle", side_effect=generate_side_effect
+        ) as mock_generate_bundle,
+    ):
+        with pytest.raises(RuntimeError, match="Failed to generate bundle.*spark"):
+            BundleService.refresh_bundle(database=database, event_logger=event_logger)
+
+    assert mock_generate_bundle.call_count == 2
+    states = [
+        call.kwargs["context"]["state"]
+        for call in event_logger.log_event.call_args_list
+    ]
+    assert states == ["failure", "success"]

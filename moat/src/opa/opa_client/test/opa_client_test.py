@@ -1,3 +1,4 @@
+import pytest
 import responses
 from pydantic import BaseModel
 from responses import matchers
@@ -185,6 +186,26 @@ def test_filter_tables_batch():
         ],
     )
     assert allowed_indices == [1]
+    assert responses.calls[0].request.params == {"strict-builtin-errors": "true"}
+
+
+@pytest.mark.parametrize(
+    "status, body",
+    [
+        (500, {"code": "internal_error"}),  # OPA error
+        (200, {}),  # undefined decision, e.g. wrong path
+    ],
+)
+@responses.activate
+def test_filter_tables_batch_fails_instead_of_allowing_nothing(status: int, body: dict):
+    responses.add(
+        responses.POST,
+        "http://localhost:8181/v1/data/moat/trino/batch",
+        json=body,
+        status=status,
+    )
+    with pytest.raises(RuntimeError):
+        OpaClient().filter_tables_batch(username="alice", tables=[("c", "s", "t")])
 
 
 @responses.activate

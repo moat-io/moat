@@ -1,0 +1,73 @@
+# The performance load (1,244 users, 12,245 tables, ~8M grants) end to end, separate from the
+# default stack in docker-compose.yaml (postgres on 5433, redis on 6380, so both can run). No memory
+# limit on postgres, so the policy evaluator's merge of millions of grants does not get it killed.
+#   scripts/start_local.sh                    postgres and redis only; moat runs from the repo
+#   scripts/start_docker.sh --performance     everything below in containers
+x-moat: &moat
+  build: .
+  environment:
+    CONFIG_FILE_PATH: config/config.docker.performance.yaml
+    FLASK_SECRET_KEY: local-dev
+  volumes:
+    - ./moat/config/:/app/moat/config
+    # the worker builds the bundles that the API serves
+    - bundles:/opt/moat/bundles
+
+services:
+  postgres:
+    image: postgres:16.2
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=test_user
+      - POSTGRES_PASSWORD=test_password
+      - POSTGRES_DB=testdb
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U test_user -d testdb" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # celery broker
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6380:6379"
+
+  # migrates, seeds the performance dataset, then serves the UI and API
+  moat:
+    <<: *moat
+    command: ["start-demo-server"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8000/healthz/" ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # runs the workflows: refresh_bundle, then evaluate_policy when the bundle changed
+  workflow_worker:
+    <<: *moat
+    command: ["start-workflow-worker"]
+    depends_on:
+      redis:
+        condition: service_started
+      moat:
+        condition: service_healthy
+
+  # starts the scheduled workflows; run exactly one
+  workflow_scheduler:
+    <<: *moat
+    command: ["start-workflow-scheduler"]
+    depends_on:
+      redis:
+        condition: service_started
+      moat:
+        condition: service_healthy
+
+volumes:
+  bundles:

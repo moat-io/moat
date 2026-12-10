@@ -193,18 +193,39 @@ services:
       - ./moat/config/:/app/moat/config
       - ./opa/:/opt/moat/opa
       - ./instance/moat_worker/bundles:/opt/moat/bundles
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:8000/healthz/" ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
 
-  moat_worker:
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+
+  moat_workflow_worker:
     build: .
-    command: ["start-worker"]
+    command: ["start-workflow-worker"]
     environment:
-#      CONFIG_FILE_PATH: config/config.docker.yaml
-      CONFIG_FILE_PATH: config/config.docker.mysql.yaml
+      CONFIG_FILE_PATH: config/config.docker.yaml
+    # refreshes the bundle and evaluates policy when it changed (config.docker.yaml)
     depends_on:
-#      postgres:
-      mysql:
+      redis:
+        condition: service_started
+      moat:
         condition: service_healthy
     volumes:
       - ./moat/config/:/app/moat/config
       - ./opa/:/opt/moat/opa
       - ./instance/moat_worker/bundles:/opt/moat/bundles
+
+  moat_workflow_scheduler:
+    build: .
+    command: ["start-workflow-scheduler"]
+    environment:
+      CONFIG_FILE_PATH: config/config.docker.yaml
+    depends_on:
+      - redis
+    volumes:
+      - ./moat/config/:/app/moat/config

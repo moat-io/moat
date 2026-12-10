@@ -110,12 +110,14 @@ class OpaClient:
             }
         )
 
+        # strict builtin errors: a failing builtin is an error, not a silent deny
         opa_response_dict: dict | None = self._send_opa_request(
-            url=self._get_opa_url(path=path),
+            url=f"{self._get_opa_url(path=path)}?strict-builtin-errors=true",
             opa_request=opa_request,
         )
-        if opa_response_dict is None:
-            return []
+        # fail on empty: an error or an undefined decision must not read as "nothing allowed"
+        if opa_response_dict is None or "result" not in opa_response_dict:
+            raise RuntimeError(f"OPA batch request for user '{username}' failed or returned no result")
         return OpaBatchResponseModel(**opa_response_dict).result
 
     # TODO move to authz provider

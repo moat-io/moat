@@ -1,0 +1,40 @@
+{% from "partials/common/table-empty-state.html" import table_empty_state %}
+{% from "partials/workflows/status-badge.html" import status_badge %}
+{% for row in executions %}
+{% set execution = row.execution %}
+{# clicking a run loads its steps once into the row below, then toggles that row #}
+<tr class="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
+    title="Show steps"
+    hx-get="{{ url_for('workflows.run_steps', execution_id=execution.id) }}"
+    hx-trigger="click once"
+    hx-target="#run-{{ execution.id }}-steps"
+    onclick="document.getElementById('run-{{ execution.id }}-steps-row').classList.toggle('hidden')">
+    <td class="moat-cell text-sm font-mono text-gray-500 dark:text-gray-400">{{ execution.id }}</td>
+    <td class="moat-cell text-base font-semibold text-gray-900 whitespace-nowrap dark:text-white">{{ execution.workflow_name }}</td>
+    <td class="moat-cell text-sm font-mono text-gray-500 dark:text-gray-400">
+        <div>{{ execution.trigger_type }}</div>
+        {% if execution.triggered_by_execution_id %}
+        <div class="text-xs" title="queued by run #{{ execution.triggered_by_execution_id }}">← #{{ execution.triggered_by_execution_id }}</div>
+        {% endif %}
+    </td>
+    <td class="moat-cell">{{ status_badge(execution.status) }}</td>
+    <td class="moat-cell text-sm text-gray-500 whitespace-nowrap dark:text-gray-400">
+        {% set started = execution.started_at or execution.created_at %}
+        {% if started %}
+        <div><span class="full-timestamp" data-time="{{ started.isoformat() }}"></span></div>
+        <div><span class="timeago" data-time="{{ started.isoformat() }}"></span></div>
+        {% endif %}
+    </td>
+    <td class="moat-cell text-sm font-mono text-gray-500 dark:text-gray-400">
+        {% if row.duration_s is not none %}{{ "%.1f" | format(row.duration_s) }}s{% endif %}
+    </td>
+    <td class="moat-cell text-sm text-gray-500 dark:text-gray-400 max-w-md break-words">{{ execution.error or "" }}</td>
+</tr>
+<tr id="run-{{ execution.id }}-steps-row" class="hidden bg-gray-50 dark:bg-gray-900">
+    <td colspan="7" class="px-8 py-3" id="run-{{ execution.id }}-steps">
+        <span class="text-sm text-gray-500 dark:text-gray-400">Loading steps…</span>
+    </td>
+</tr>
+{% else %}
+{{ table_empty_state(7, 'workflows', None, query_state) }}
+{% endfor %}

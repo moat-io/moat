@@ -1,7 +1,6 @@
 import json
 import os
-import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from database import Database
 from models import (
@@ -19,13 +18,13 @@ from .database_config import DatabaseConfig
 
 
 class DatabaseSeeder:
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, seed_data_path: str | None = None):
         self.db = db
+        self.seed_data_path: str = seed_data_path or DatabaseConfig.load().seed_data_path
 
-    @staticmethod
-    def _get_principals() -> list[PrincipalDbo]:
+    def _get_principals(self) -> list[PrincipalDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "principals.json")
+            os.path.join(self.seed_data_path, "principals.json")
         ) as json_file:
             mock_users: list[dict] = json.load(json_file)
             principals: list[PrincipalDbo] = []
@@ -33,7 +32,7 @@ class DatabaseSeeder:
             for mock_user in mock_users:
                 principal_dbo: PrincipalDbo = PrincipalDbo()
                 principal_dbo.fq_name = mock_user.get("username")
-                principal_dbo.activated_at = datetime.now()
+                principal_dbo.activated_at = datetime.now(UTC)
                 principal_dbo.deactivated_at = None
                 principal_dbo.first_name = mock_user.get("first_name")
                 principal_dbo.last_name = mock_user.get("last_name")
@@ -42,9 +41,10 @@ class DatabaseSeeder:
                 principal_dbo.source_type = "seeder"
                 principal_dbo.source_uid = mock_user.get("username")
                 principal_dbo.entitlements = mock_user.get("entitlements")
+                principal_dbo.active = mock_user.get("active", True)
 
                 # apply attributes to principal
-                for k, v in mock_user.get("attributes").items():
+                for k, v in (mock_user.get("attributes") or {}).items():
                     if isinstance(v, list):
                         v = ",".join(v)
 
@@ -52,16 +52,15 @@ class DatabaseSeeder:
                     principal_attribute_dbo.fq_name = principal_dbo.fq_name
                     principal_attribute_dbo.attribute_key = k
                     principal_attribute_dbo.attribute_value = v
-                    principal_attribute_dbo.activated_at = datetime.utcnow()
+                    principal_attribute_dbo.activated_at = datetime.now(UTC)
                     principal_dbo.attributes.append(principal_attribute_dbo)
 
                 principals.append(principal_dbo)
             return principals
 
-    @staticmethod
-    def _get_groups() -> list[PrincipalGroupDbo]:
+    def _get_groups(self) -> list[PrincipalGroupDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "principals.json")
+            os.path.join(self.seed_data_path, "principals.json")
         ) as json_file:
             mock_users: list[dict] = json.load(json_file)
             groups: list[PrincipalGroupDbo] = []
@@ -91,10 +90,9 @@ class DatabaseSeeder:
                 groups.append(principal_group_dbo)
             return groups
 
-    @staticmethod
-    def _get_resources() -> list[ResourceDbo]:
+    def _get_resources(self) -> list[ResourceDbo]:
         with open(
-            os.path.join(DatabaseConfig.load().seed_data_path, "resources.json")
+            os.path.join(self.seed_data_path, "resources.json")
         ) as json_file:
             resources_data: list[dict] = json.load(json_file)
             resources: list[ResourceDbo] = []
@@ -127,7 +125,6 @@ class DatabaseSeeder:
             ingestion_process_dbo.object_type = object_type
             session.flush()
             ingestion_process_id = ingestion_process_dbo.ingestion_process_id
-            session.commit()
         return ingestion_process_id
 
     def _ingest_objects(self, object_type: str, object_list: list):
@@ -141,9 +138,8 @@ class DatabaseSeeder:
             ingestion_process_dbo = session.get(
                 IngestionProcessDbo, ingestion_process_id
             )
-            ingestion_process_dbo.completed_at = datetime.utcnow()
+            ingestion_process_dbo.completed_at = datetime.now(UTC)
             ingestion_process_dbo.status = "completed"
-            session.commit()
 
     def db_populated(self) -> bool:
         with self.db.Session.begin() as session:

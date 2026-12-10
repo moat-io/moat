@@ -1,0 +1,30 @@
+{% include "partials/common/app-state-table-vars.html" %}
+{% from "partials/common/table-footer-macro.html" import table_footer_macro %}
+{% from "partials/common/table-skeleton.html" import table_skeleton %}
+
+<div class="flex flex-col moat-busy" id="workflows-table-body-wrapper">
+    <div class="overflow-x-auto">
+        <div class="inline-block min-w-full align-middle">
+            <div class="overflow-hidden shadow-sm">
+                <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-600">
+                    <thead class="bg-gray-100 dark:bg-gray-700">
+                    <tr>
+                        {% for heading in ["Run", "Workflow", "Trigger", "Status", "Started", "Duration", "Error / reason"] %}
+                        <th scope="col" class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">{{ heading }}</th>
+                        {% endfor %}
+                    </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+                    {% if initial_load %}
+                        {{ table_skeleton(7) }}
+                    {% else %}
+                        {% include 'partials/workflows/workflows-table-tr.html' %}
+                    {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ table_footer_macro("workflows", query_state, page_size_options, False) }}

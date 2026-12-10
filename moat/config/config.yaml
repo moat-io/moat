@@ -52,4 +52,36 @@ event_logger.http.extra_args: "eventType=MoatEvent"
 event_logger.http.flatten_payload: "true"
 event_logger.http.send_as_list: "true"
 
-worker.interval_s: "5"
+# workflows: a trigger starts the workflow, then steps run in order on a celery worker
+# actions: ingest, refresh_bundle (fires bundle_change when a new bundle was generated),
+#          clean_up_bundles, clean_up_workflow_history (deletes finished runs older than
+#          workflow.history_retention_hours, default 720 = 30 days), evaluate_policy
+# a step with `when: bundle_change` runs only if an earlier step of the run fired it, else the run is skipped
+# trigger types: cron (cron), interval (interval_s), bundle_change, manual (cli run-workflow --name <name> [--enqueue]),
+#                workflow_success (workflow): queued on celery when the named workflow succeeds, wherever it ran
+# one run of a workflow at a time; triggers arriving meanwhile become a single queued run
+# without workflow.workflows: refresh_bundle every minute and clean_up_bundles hourly
+# scheduler: native = celery beat starts cron/interval workflows (entrypoint start-workflow-scheduler)
+#            kubernetes = cli render-workflow-cronjobs --image <image> emits CronJobs for cron workflows
+workflow.scheduler: native
+workflow.history_retention_hours: "720"
+workflow.broker_url: redis://localhost:6379/0
+#workflow.workflows:
+#  nightly_sync:
+#    trigger: {type: cron, cron: "0 2 * * *"}
+#    steps:
+#      - action: ingest
+#        args: {connector_name: ldap, object_type: principal, platform: ldap, deactivate_omitted: true}
+#      - action: refresh_bundle
+#        args: {platform: trino}
+#      - action: evaluate_policy
+#  notify_after_sync:
+#    trigger: {type: workflow_success, workflow: nightly_sync}
+#    steps:
+#      - action: refresh_bundle
+#  refresh_and_evaluate:
+#    trigger: {type: cron, cron: "* * * * *"}
+#    steps:
+#      - action: refresh_bundle
+#      - action: evaluate_policy
+#        when: bundle_change

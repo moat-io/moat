@@ -1,0 +1,6 @@
+# the small seed (moat/seed_data) and the real policies in opa/, on their own database
+#   ./scripts/seed_and_view.sh --small
+config.base: moat/config/config.local.yaml
+database.database: smalldb
+database.seed_data_path: moat/seed_data
+bundle_generator.static_rego_file_path: opa

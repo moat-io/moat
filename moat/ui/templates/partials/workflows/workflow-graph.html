@@ -1,0 +1,35 @@
+{# how workflows start each other; boxes are coloured by their last run #}
+{% set fills = {"success": "#dcfce7", "failure": "#fee2e2", "running": "#dbeafe", "queued": "#fef9c3", "skipped": "#f3f4f6"} %}
+{% set strokes = {"success": "#16a34a", "failure": "#dc2626", "running": "#2563eb", "queued": "#ca8a04", "skipped": "#6b7280"} %}
+<div class="mb-4 overflow-x-auto border border-gray-200 rounded-lg bg-white dark:bg-gray-800 dark:border-gray-700">
+    <svg width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}"
+         role="img" aria-label="Workflow graph" font-family="ui-sans-serif, system-ui, sans-serif">
+        <defs>
+            <marker id="workflow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ca3af"/>
+            </marker>
+        </defs>
+        {% for edge in graph.edges %}
+        <path d="{{ edge.path }}" fill="none" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#workflow-arrow)"/>
+        {% if edge.label %}
+        <text x="{{ edge.label_x }}" y="{{ edge.label_y }}" text-anchor="middle" font-size="11" fill="#6b7280">{{ edge.label }}</text>
+        {% endif %}
+        {% endfor %}
+        {% for node in graph.nodes %}
+        <g transform="translate({{ node.x }},{{ node.y }})">
+            <title>{{ node.label }}{% if node.detail %}: {{ node.detail }}{% endif %}{% if node.status %} (last run {{ node.status }}){% endif %}</title>
+            {% if node.kind == "workflow" %}
+            <rect width="{{ node.width }}" height="{{ node.height }}" rx="8"
+                  fill="{{ fills.get(node.status, '#ffffff') }}" stroke="{{ strokes.get(node.status, '#9ca3af') }}" stroke-width="1.5"/>
+            <text x="12" y="23" font-size="14" font-weight="600" fill="#111827">{{ node.label | truncate(22, True, "…") }}</text>
+            <text x="12" y="43" font-size="11" fill="#4b5563" font-family="ui-monospace, monospace">{{ node.detail | truncate(28, True, "…") }}</text>
+            {% else %}
+            <rect width="{{ node.width }}" height="{{ node.height }}" rx="{{ node.height // 2 }}"
+                  fill="{{ '#ede9fe' if node.kind == 'event' else '#f9fafb' }}" stroke="{{ '#7c3aed' if node.kind == 'event' else '#d1d5db' }}"
+                  stroke-dasharray="{{ '' if node.kind == 'event' else '4 3' }}"/>
+            <text x="{{ node.width // 2 }}" y="22" text-anchor="middle" font-size="12" fill="#374151" font-family="ui-monospace, monospace">{{ node.label | truncate(22, True, "…") }}</text>
+            {% endif %}
+        </g>
+        {% endfor %}
+    </svg>
+</div>
