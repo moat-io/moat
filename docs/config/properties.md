@@ -359,11 +359,13 @@ of the load. `shared` queries the OPA configured by `opa_client.*`.
 
 ## `policy_evaluator.max_workers`
 * Type: `integer`
-* Default: `1`
+* Default: `4`
 * Example: `8`
 
-The number of OPA batch requests the policy evaluator sends concurrently. Size
-it to the cores available to OPA.
+The number of OPA batch requests the policy evaluator sends concurrently, in
+both `private` and `shared` mode. Size it to the cores available to OPA: more
+than that does not go faster. With `shared`, keep it low enough to leave the
+OPA serving Trino room for its own requests.
 
 ## `policy_evaluator.opa_batch_path`
 * Type: `path`

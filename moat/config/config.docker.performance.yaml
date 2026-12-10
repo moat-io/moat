@@ -17,7 +17,6 @@ workflow.broker_url: redis://redis:6379/0
 event_logger.type: default
 
 opa_client.timeout_seconds: "60"
-policy_evaluator.max_workers: "8"
 logger.opa_client_level: "WARNING"
 workflow.history_retention_hours: "1"
 

@@ -11,7 +11,6 @@ bundle_generator.static_rego_file_path: moat/seed_data/performance/opa
 
 # the evaluator starts its own OPA on the evaluated bundle; batches of 500 tables need more than 0.1s
 opa_client.timeout_seconds: "60"
-policy_evaluator.max_workers: "8"
 # every OPA request and response is logged at INFO, hundreds of KB per evaluation
 logger.opa_client_level: "WARNING"
 

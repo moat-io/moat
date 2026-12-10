@@ -33,7 +33,7 @@ For the configured `policy_evaluator.platform`, the evaluator:
    (`policy_evaluator.opa: private`, the default; `shared` uses `opa_client.*`
    instead) and sends every representative and sample user to it with every
    representative and sample table, in batches of `policy_evaluator.batch_size`
-   (default `500`), with up to `policy_evaluator.max_workers` (default `1`)
+   (default `500`), with up to `policy_evaluator.max_workers` (default `4`)
    requests in flight. It evaluates the `FilterTables` operation at
    `policy_evaluator.opa_batch_path` (default `/v1/data/moat/trino/batch`) with
    strict builtin errors; a failed request or an undefined result fails the run.
