@@ -63,7 +63,7 @@ are withheld.
 
 ### Adapter-specific settings
 
-The synchronizer passes an `AdapterConfig` containing the adapter type,
+The synchronizer passes a `SyncControllerConfig` containing the adapter type,
 `role_prefix`, and `dry_run`. An adapter can load its own connection settings
 from the same `adapter.<platform>` config prefix using an adapter-specific
 `AppConfigModelBase` subclass.

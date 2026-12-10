@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from adapters.sync_controller import AdapterConfig
+from adapters.sync_controller import SyncControllerConfig
 from app_config import AppConfigModelBase
 
 
@@ -12,14 +12,14 @@ def test_loads_platform_scoped_adapter_config():
         "adapter.hr_pg.type": "mysql",
     }
     with patch.object(AppConfigModelBase, "_load_yaml_file", return_value=config_data):
-        config = AdapterConfig.load_by_platform("sales_pg")
+        config = SyncControllerConfig.load_by_platform("sales_pg")
     assert config.type == "postgres"
     assert config.role_prefix == "sales_"
     assert config.dry_run is True
 
 
-def test_adapter_config_defaults():
-    config = AdapterConfig()
+def test_sync_controller_config_defaults():
+    config = SyncControllerConfig()
     assert config.type is None
     assert config.role_prefix == "moat_"
     assert config.dry_run is False

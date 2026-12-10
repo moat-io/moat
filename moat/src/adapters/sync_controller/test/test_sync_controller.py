@@ -2,7 +2,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from adapters.models import AccessState, ChangeType, ColumnMode, Grant, Membership
-from adapters.sync_controller import AdapterConfig, SyncController
+from adapters.sync_controller import SyncController, SyncControllerConfig
 
 
 def _adapter(column_mode=ColumnMode.GRANT, target_columns=None):
@@ -184,12 +184,12 @@ class FakeAdapter:
 
 
 def _configured_sync(adapter, dry_run):
-    config = AdapterConfig()
+    config = SyncControllerConfig()
     config.type = "fake"
     config.role_prefix = "moat_"
     config.dry_run = dry_run
     patches = [
-        patch.object(AdapterConfig, "load_by_platform", return_value=config),
+        patch.object(SyncControllerConfig, "load_by_platform", return_value=config),
         patch(
             "adapters.sync_controller.src.sync_controller.AdapterFactory.create_by_name",
             return_value=adapter,

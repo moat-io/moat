@@ -16,12 +16,9 @@ from app_logger import Logger, get_logger
 from database import Database
 from events import EventLogger
 from models import PrincipalDbo
-from repositories import (
-    PolicyEvaluatorResultRepository,
-    ResourceRepository,
-)
+from repositories import PolicyEvaluatorResultRepository, ResourceRepository
 
-from .adapter_config import AdapterConfig
+from .sync_controller_config import SyncControllerConfig
 
 logger: Logger = get_logger("adapters.sync_controller")
 TABLE_ACTION: str = "FilterTables"
@@ -76,7 +73,7 @@ class SyncController:
         return f"{role_prefix}{digest}"
 
     def sync(self, platform: str, dry_run: bool | None = None) -> str:
-        config: AdapterConfig = AdapterConfig.load_by_platform(platform)
+        config: SyncControllerConfig = SyncControllerConfig.load_by_platform(platform)
         if not config.type:
             raise ValueError(f"adapter.{platform}.type must name an installed adapter")
         self._validate_role_prefix(config.role_prefix)
