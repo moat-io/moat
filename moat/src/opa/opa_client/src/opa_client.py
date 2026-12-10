@@ -1,5 +1,3 @@
-import threading
-
 import requests
 from app_logger import Logger, get_logger
 from opa.models.src.opa_batch_response_model import OpaBatchResponseModel
@@ -17,14 +15,6 @@ logger: Logger = get_logger("opa_client")
 class OpaClient:
     def __init__(self):
         self.config = OpaClientConfig().load()
-        self._thread_local = threading.local()
-
-    def _session(self) -> requests.Session:
-        session: requests.Session | None = getattr(self._thread_local, "session", None)
-        if session is None:
-            session = requests.Session()
-            self._thread_local.session = session
-        return session
 
     def _get_opa_url(self, path: str | None = None) -> str:
         return f"{self.config.scheme}://{self.config.hostname}:{self.config.port}{path or self.config.path}"
@@ -43,7 +33,7 @@ class OpaClient:
 
         try:
             logger.info(f"PUT Policy: OPA request: url: {url}")
-            response: requests.Response = self._session().put(
+            response: requests.Response = requests.put(
                 url=url, data=policy_content, timeout=float(self.config.timeout_seconds)
             )
             logger.info(
@@ -53,9 +43,7 @@ class OpaClient:
             logger.exception(f"Unexpected error pushing policy to OPA: {e}")
 
     def authorise_request(self, request_model: BaseModel) -> bool | None:
-        opa_request: OpaRequestModel = OpaRequestModel(
-            input=request_model.model_dump()
-        )
+        opa_request: OpaRequestModel = OpaRequestModel(input=request_model.dict())
         return self._send_opa_authorize_request(
             url=self._get_opa_url(), opa_request=opa_request
         )
@@ -159,16 +147,17 @@ class OpaClient:
     def get_allowed_policy_actions(self, request_model: BaseModel) -> list[str]:
         opa_query: OpaQueryModel = OpaQueryModel(
             query="data.moat.authz.allowed_policy_actions = action",
-            input=request_model.model_dump(),
+            input=request_model.dict(),
         )
         # TODO the response here comes from user input so should be validated with pydantic
         opa_response: OpaQueryResponseModel | None = self._send_opa_query(
             url=self._get_opa_url(path="/v1/query"),
             opa_query=opa_query,
         )
-        if opa_response is None or not opa_response.result:
+        if opa_response is None:
             return []
-        return opa_response.result[0].get("action", [])
+        else:
+            return opa_response.result[0].get("action", [])
 
     def _send_opa_authorize_request(
         self, url: str, opa_request: OpaRequestModel
@@ -176,51 +165,35 @@ class OpaClient:
         opa_response_dict: dict | None = self._send_opa_request(
             url=url, opa_request=opa_request
         )
-        if opa_response_dict is None:
-            return None
         opa_response: OpaResponseModel = OpaResponseModel(**opa_response_dict)
         return opa_response.result
 
-    def _send_opa_query(
-        self, url: str, opa_query: OpaQueryModel
-    ) -> OpaQueryResponseModel | None:
+    def _send_opa_query(self, url, opa_query: OpaQueryModel) -> OpaQueryResponseModel:
         opa_response_dict: dict | None = self._send_opa_request(
             url=url, opa_request=opa_query
         )
-        if opa_response_dict is None:
-            return None
         opa_response: OpaQueryResponseModel = OpaQueryResponseModel(**opa_response_dict)
         return opa_response
 
     def _send_opa_request(
         self, url: str, opa_request: OpaRequestModel | OpaQueryModel
     ) -> dict | None:
-        opa_payload: dict = opa_request.model_dump()
+        opa_payload: dict = opa_request.dict()
         try:
-            logger.info("OPA request: url: %s payload: %s", url, opa_payload)
-            response: requests.Response = self._session().post(
+            logger.info(f"OPA request: url: {url} payload: {opa_payload}")
+            response: requests.Response = requests.post(
                 url=url, json=opa_payload, timeout=float(self.config.timeout_seconds)
             )
         except requests.RequestException as e:
             logger.exception(f"Unexpected error querying OPA: {e}")
             return None
 
+        logger.info(
+            f"OPA response: status code: {response.status_code} Json: {response.json()} Body: {response.text}"
+        )
         if response.status_code != 200:
-            logger.error(
-                f"OPA returned a non-200 status code: {response.status_code} Body: {response.text[:1000]}"
+            logger.exception(
+                f"OPA returned a non-200 status code: {response.status_code}"
             )
             return None
-
-        try:
-            response_json: dict = response.json()
-        except ValueError as e:
-            logger.error(f"OPA returned invalid JSON: {e} Body: {response.text[:1000]}")
-            return None
-
-        logger.info(
-            "OPA response: status code: %s Json: %s Body: %s",
-            response.status_code,
-            response_json,
-            response.text,
-        )
-        return response_json
+        return response.json()
