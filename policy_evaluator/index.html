@@ -12,7 +12,7 @@
         <link rel="prev" href="../bundles/">
       
       
-        <link rel="next" href="../ui/">
+        <link rel="next" href="../workflow/">
       
       
         
@@ -432,6 +432,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#running-on-bundle-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running on bundle change
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-grouping-against-a-mock-bundle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking grouping against a mock bundle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -446,6 +468,33 @@
   
 </nav>
       
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -521,10 +570,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -542,8 +591,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -633,10 +682,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
             
   
   
@@ -654,8 +703,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -745,10 +794,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11" >
         
           
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
             
   
   
@@ -766,8 +815,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1076,6 +1125,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#running-on-bundle-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running on bundle change
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checking-grouping-against-a-mock-bundle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking grouping against a mock bundle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1123,20 +1194,48 @@ The snapshot is refreshed each time the evaluator runs.</p>
 <h2 id="how-it-works">How it works</h2>
 <p>For the configured <code>policy_evaluator.platform</code>, the evaluator:</p>
 <ol>
-<li>Loads active principals and resources belonging to that platform.</li>
-<li>Selects table resources whose fully qualified name has the form
-   <code>catalog.schema.table</code>.</li>
-<li>For each principal, sends the tables to OPA in batches of
-   <code>policy_evaluator.batch_size</code> (default <code>500</code>). It evaluates the <code>FilterTables</code>
-   operation at <code>policy_evaluator.opa_batch_path</code> (default
-   <code>/v1/data/moat/trino/batch</code>); OPA returns the indices of tables allowed for
-   that principal.</li>
-<li>Reconciles the allowed principal/table pairs with the database rows for the
-   configured platform and action:</li>
-<li>new grants are inserted;</li>
-<li>grants that become allowed again are reactivated;</li>
-<li>grants no longer allowed are soft-deleted by setting <code>active = false</code>.</li>
+<li>Loads the principals, data objects and rego files from the platform's
+   current OPA bundle (the latest row in <code>opa_bundles</code>), so grouping uses
+   exactly what OPA evaluates against. <code>None</code> principals are dropped and every
+   principal must have a <code>groups</code> list. Principal <code>fq_name</code>s are looked up in the database by
+   <code>user_name</code>; principals missing from the database are skipped. Table
+   resources (<code>catalog.schema.table</code>) for the platform come from the database.</li>
+<li>Collects every quoted string in the rego, lowercased, as the policy's
+   literals.</li>
+<li>Groups users and tables into profiles that OPA cannot tell apart:</li>
+<li>user key: the user name if it is a literal or not lowercase, plus the
+     whole principal with every list sorted;</li>
+<li>table key: the table name if its full or short name is a literal or it is
+     not lowercase, plus the catalog, the schema and the whole data object with
+     every list sorted.</li>
 </ol>
+<p>The first member in sorted order represents its profile. Each profile with
+   more than one member also contributes a sample, preferring a member whose
+   lists are in a different order from the representative's. Users listed in
+   <code>policy_evaluator.special_users</code> always get a profile of their own.
+4. Starts a private OPA serving exactly the current bundle
+   (<code>policy_evaluator.opa: private</code>, the default; <code>shared</code> uses <code>opa_client.*</code>
+   instead) and sends every representative and sample user to it with every
+   representative and sample table, in batches of <code>policy_evaluator.batch_size</code>
+   (default <code>500</code>), with up to <code>policy_evaluator.max_workers</code> (default <code>4</code>)
+   requests in flight. It evaluates the <code>FilterTables</code> operation at
+   <code>policy_evaluator.opa_batch_path</code> (default <code>/v1/data/moat/trino/batch</code>) with
+   strict builtin errors; a failed request or an undefined result fails the run.
+   OPA returns the indices of allowed tables.
+5. Self-checks the grouping: every sample must get exactly its
+   representative's decisions. If not, the run fails before writing anything,
+   listing up to 10 mismatches. The policy then depends on something grouping
+   ignores (a name or list order); set <code>policy_evaluator.group_profiles: "false"</code>
+   to evaluate every user against every table. The check samples one extra
+   member per profile, so it is strong but not a full proof.
+6. Copies each table profile's result to all of its tables, then each user
+   profile's result to all of its users.
+7. Reconciles the allowed principal/table pairs with the database rows for the
+   configured platform and action:
+   - new grants are inserted;
+   - grants that become allowed again are reactivated;
+   - grants no longer allowed are soft-deleted by setting <code>active = false</code>.</p>
+<p>Inserted and changed rows record the bundle's <code>e_tag</code> and <code>policy_hash</code>.</p>
 <p>Rows are not physically deleted when a grant is revoked. Updates to existing
 rows refresh <code>record_updated_date</code>; <code>record_created_date</code> remains the time the
 grant was first recorded.</p>
@@ -1168,6 +1267,14 @@ Moat database. Each row represents one principal/resource grant:</p>
 <td>OPA operation evaluated (<code>FilterTables</code>).</td>
 </tr>
 <tr>
+<td><code>bundle_e_tag</code></td>
+<td>ETag of the bundle that produced the row's last change.</td>
+</tr>
+<tr>
+<td><code>bundle_policy_hash</code></td>
+<td>Policy hash of that bundle.</td>
+</tr>
+<tr>
 <td><code>active</code></td>
 <td>Whether the grant is currently allowed; revoked grants are retained with <code>false</code>.</td>
 </tr>
@@ -1181,6 +1288,10 @@ Moat database. Each row represents one principal/resource grant:</p>
 </tr>
 </tbody>
 </table>
+<p>Indexes back the ACL API's queries: <code>(record_created_date, id)</code> for the default
+sort and <code>newer_than</code>, <code>resource_fq_name</code> for the resource prefix filter, and on
+PostgreSQL trigram (<code>pg_trgm</code>) indexes on <code>principal_fq_name</code> and
+<code>resource_fq_name</code> for search. Search is unindexed on MySQL.</p>
 <p>For example, query current grants with:</p>
 <pre><code class="language-sql">SELECT principal_fq_name, resource_fq_name
 FROM policy_evaluator_results
@@ -1234,10 +1345,38 @@ environment, invoke the CLI directly:</p>
 </code></pre>
 <p>The evaluator is suitable for scheduled execution, such as a Kubernetes
 <code>CronJob</code>, to keep the stored snapshot current.</p>
+<h2 id="running-on-bundle-change">Running on bundle change</h2>
+<p>Add <code>evaluate_policy</code> as a step after <code>refresh_bundle</code> with <code>when: bundle_change</code>
+(see <a href="../workflow/">Workflows</a>). The refresh fires <code>bundle_change</code> only when it
+generated a new bundle, so the evaluation runs once per change; otherwise the step
+and the run are recorded as skipped. Only one run of the workflow happens at a
+time, and triggers that arrive during it are folded into a single queued run:</p>
+<pre><code class="language-yaml">workflow.workflows:
+  refresh_bundle:
+    trigger: {type: cron, cron: &quot;* * * * *&quot;}
+    steps:
+      - action: refresh_bundle
+      - action: evaluate_policy
+        when: bundle_change
+</code></pre>
+<h2 id="checking-grouping-against-a-mock-bundle">Checking grouping against a mock bundle</h2>
+<p><code>moat/src/_scripts/gen_mock_bundle.py</code> writes a synthetic bundle (<code>.manifest</code>,
+<code>policy.rego</code> in package <code>moat.trino</code>, <code>data.json</code>) whose policy depends on
+user and table names, a catalog, a schema and a user's first Area. With
+<code>--check</code> it starts a local <code>opa</code> on the bundle, runs the evaluator, compares 40
+sampled users with an ungrouped OPA run, and confirms that a user with the same
+Areas in reverse order makes the self-check fail:</p>
+<pre><code class="language-bash">PYTHONPATH=moat/src CONFIG_FILE_PATH=moat/config/config.yaml \
+  python moat/src/_scripts/gen_mock_bundle.py /tmp/mock_bundle --check
+</code></pre>
+<p>Expected log: <code>Grouped 1,244 users into 338 user profiles; 336,182 OPA checks
+instead of 15,232,780</code>, which is (338 + 69) × (460 + 366) evaluated pairs.</p>
 <h2 id="configuration">Configuration</h2>
 <p>See <a href="../config/properties/">Configuration Properties</a> for
 <code>policy_evaluator.batch_size</code>, <code>policy_evaluator.platform</code>,
-<code>policy_evaluator.opa_batch_path</code>, <code>role_mapper.max_users_per_role</code>, and
+<code>policy_evaluator.opa_batch_path</code>, <code>policy_evaluator.special_users</code>,
+<code>policy_evaluator.group_profiles</code>, <code>policy_evaluator.opa</code>,
+<code>policy_evaluator.max_workers</code>, <code>role_mapper.max_users_per_role</code> and
 <code>role_mapper.max_resources_per_role</code>.</p>
 
 

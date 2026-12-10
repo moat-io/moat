@@ -355,6 +355,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../ui/" class="md-nav__link">
         
   
@@ -419,10 +446,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -440,8 +467,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -531,10 +558,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
             
   
   
@@ -552,8 +579,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -643,10 +670,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" checked>
         
           
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
             
   
   
@@ -664,8 +691,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1001,7 +1028,7 @@
 
 <h1 id="deployment">Deployment</h1>
 <p>It is recommended to deploy <code>moat</code> in a containerised environment (e.g Kubernetes). A moat deployment consists of
-an api server, a worker and a number of <code>cronjobs</code>.</p>
+an api server, a Celery workflow worker and scheduler, Redis and a number of <code>cronjobs</code>.</p>
 <h1 id="todo">TODO</h1>
 <ul>
 <li>update k8s manifests</li>
@@ -1032,15 +1059,18 @@ highly-available so a single replica is fine for most purposes.</p>
 <p>The api server runs under <code>uwsgi</code> it can be started with the following command</p>
 <pre><code class="language-bash">./entrypoint.sh start-server
 </code></pre>
-<h2 id="worker">Worker</h2>
-<p>The worker should be deployed as a long-lived standalone process. It executes tasks asynchronously, such as regenerating bundles as required.
-In a kubernetes installation, it can be a second container in the same deployment as the API server, or a seperate deployment.</p>
-<p>The primary role of the worker is to generate new bundles when metadata changes. The bundles are served by the API container,
-so the worker and API containers need to share the same filesystem. In a kubernetes deployment, the worker and API containers
-should be in the same pod with a shared <code>emptyDir</code> volume.</p>
-<p>The worker entrypoint is a CLI command, similar to the ingestion processes. It is started with:</p>
-<pre><code class="language-bash">./entrypoint.sh start-worker
+<h2 id="workflows-celery-worker-and-beat">Workflows (Celery worker and beat)</h2>
+<p>Background work runs as workflows (see <a href="../../workflow/">Workflows</a>): a Celery worker runs them and
+Celery beat starts the scheduled ones. By default <code>refresh_bundle</code> runs every minute and <code>clean_up_bundles</code>
+hourly. Both need Redis (<code>workflow.broker_url</code>).</p>
+<p>The worker builds the bundles that the API container serves, so they need the same filesystem. In a
+kubernetes deployment, run the worker in the same pod as the API with a shared <code>emptyDir</code> volume.
+Run exactly one beat instance, or scheduled workflows start twice.</p>
+<pre><code class="language-bash">./entrypoint.sh start-workflow-worker
+./entrypoint.sh start-workflow-scheduler
 </code></pre>
+<p>The worker runs the policy evaluator, which starts its own OPA, so the worker image needs <code>opa</code> (the moat
+image has it).</p>
 <h2 id="ingestion-cronjobs">Ingestion Cronjobs</h2>
 <p>Data in moat is ingested and maintained by periodic ingestion jobs. These can be implemented in many ways however k8s <code>kind: CronJob</code>
 are the recommended pattern. Any scheduler (crontab, airflow, CICD etc) can be used to execute the ingestion jobs via the CLI or container.</p>
@@ -1067,10 +1097,13 @@ on the name node as the coordinator</p>
 </li>
 <li>Init container that runs database migrations (<code>alembic upgrade head</code>)</li>
 <li>Server container running the API server (<code>start-server</code>)</li>
-<li>Worker container for background processing (<code>start-worker</code>)</li>
+<li>Celery workflow worker (<code>start-workflow-worker</code>) and scheduler (<code>start-workflow-scheduler</code>) containers</li>
 <li>Shared <code>bundle-storage</code> emptyDir volume mounted at <code>/opt/moat/bundles</code> for OPA bundle sharing</li>
 <li>
 <p>ConfigMap mounts for application config and Trino policy files</p>
+</li>
+<li>
+<p><strong><code>redis.yaml</code></strong>: Redis, the Celery broker for workflows. An example only; prefer a managed Redis.</p>
 </li>
 <li>
 <p><strong><code>service.yaml</code></strong>: ClusterIP Service exposing the API server on port 8000 within the cluster.</p>
@@ -1089,6 +1122,9 @@ on the name node as the coordinator</p>
 </li>
 <li>
 <p><strong><code>resource-ingestion-cronjob.yaml</code></strong>: CronJob that runs hourly to ingest resources (databases/tables/columns) from Trino using the DBAPI connector.</p>
+</li>
+<li>
+<p><strong><code>redis.yaml</code></strong>: Redis deployment and service (<code>moat-redis</code>) used as the Celery workflow broker.</p>
 </li>
 </ul>
 <h3 id="deployment-steps">Deployment Steps</h3>
@@ -1111,6 +1147,7 @@ on the name node as the coordinator</p>
 kubectl apply -f kubernetes/secret.yaml
 kubectl apply -f kubernetes/configmap.yaml
 kubectl apply -f kubernetes/trino-policy-configmap.yaml
+kubectl apply -f kubernetes/redis.yaml
 kubectl apply -f kubernetes/deployment.yaml
 kubectl apply -f kubernetes/service.yaml
 kubectl apply -f kubernetes/principal-ingestion-cronjob.yaml

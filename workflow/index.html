@@ -1,0 +1,1872 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../policy_evaluator/">
+      
+      
+        <link rel="next" href="../ui/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Workflows - Moat</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#workflows-config-driven-trigger-started-jobs" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Moat" class="md-header__button md-logo" aria-label="Moat" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Moat
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Workflows
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/moat-io/moat" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Moat" class="md-nav__button md-logo" aria-label="Moat" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Moat
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/moat-io/moat" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trino_and_opa/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino and OPA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how_it_works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bundles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bundles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy_evaluator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy Evaluator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#defining-a-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defining a workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Defining a workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#triggers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triggers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conditional-steps-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditional steps (when)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behaviour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chaining-workflows-workflow_success" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chaining workflows (workflow_success)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scheduler-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduler modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running locally
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running locally">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verified-containerised-run-2026-12-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified containerised run (2026-12-10)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-worker-less-run-2026-12-08" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified worker-less run (2026-12-08)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-demo-run-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified demo run (2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-chaining-run-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified chaining run (2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-done-known-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not done / known risks
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Interface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provisioning
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Provisioning
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provisioning/scim/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SCIM2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provisioning/resource_ingestion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deployment
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/opa_setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OPA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration File
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/properties/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Properties
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring, Events & Webhooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending Moat
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release_notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#defining-a-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Defining a workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Defining a workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#triggers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triggers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conditional-steps-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditional steps (when)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behaviour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chaining-workflows-workflow_success" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chaining workflows (workflow_success)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scheduler-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scheduler modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#run-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changed
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running locally
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running locally">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verified-containerised-run-2026-12-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified containerised run (2026-12-10)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-worker-less-run-2026-12-08" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified worker-less run (2026-12-08)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-demo-run-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified demo run (2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verified-chaining-run-2026-11-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verified chaining run (2026-11-20)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-done-known-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not done / known risks
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="workflows-config-driven-trigger-started-jobs">Workflows: config-driven, trigger-started jobs</h1>
+<p>A workflow is defined in config. A trigger starts it, its steps run in order on a Celery worker,
+and every execution and step is recorded in the database.</p>
+<p>Workflows replace moat's old worker loop. Without <code>workflow.workflows</code> in config, moat runs
+<code>refresh_bundle</code> every minute, <code>clean_up_bundles</code> hourly and <code>clean_up_workflow_history</code> daily.</p>
+<h2 id="defining-a-workflow">Defining a workflow</h2>
+<pre><code class="language-yaml">workflow.scheduler: native            # native | kubernetes
+workflow.broker_url: redis://localhost:6379/0
+workflow.workflows:
+  nightly_sync:
+    trigger: {type: cron, cron: &quot;0 2 * * *&quot;}
+    steps:
+      - action: ingest
+        args: {connector_name: ldap, object_type: principal, platform: ldap, deactivate_omitted: true}
+      - action: refresh_bundle
+        args: {platform: trino}
+      - action: evaluate_policy
+  after_sync:
+    trigger: {type: workflow_success, workflow: nightly_sync}
+    steps:
+      - action: evaluate_policy
+  reevaluate:
+    trigger: {type: bundle_change}
+    steps:
+      - action: evaluate_policy
+</code></pre>
+<p>Setting <code>workflow.workflows</code> replaces the defaults, so keep a <code>refresh_bundle</code> workflow.</p>
+<h3 id="triggers">Triggers</h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Fields</th>
+<th>Who starts it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cron</code></td>
+<td><code>cron</code> (5 fields)</td>
+<td>Celery beat (native) or a Kubernetes CronJob (kubernetes)</td>
+</tr>
+<tr>
+<td><code>interval</code></td>
+<td><code>interval_s</code></td>
+<td>Celery beat; native scheduler only</td>
+</tr>
+<tr>
+<td><code>bundle_change</code></td>
+<td>none</td>
+<td>queued when a <code>refresh_bundle</code> step, in any workflow, generated a new bundle</td>
+</tr>
+<tr>
+<td><code>manual</code></td>
+<td>none</td>
+<td><code>cli run-workflow --name &lt;name&gt; [--enqueue]</code></td>
+</tr>
+<tr>
+<td><code>workflow_success</code></td>
+<td><code>workflow</code></td>
+<td>queued on Celery when the named workflow succeeds, wherever that run happened</td>
+</tr>
+</tbody>
+</table>
+<h3 id="actions">Actions</h3>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ingest</code></td>
+<td>runs an ingestion (<code>args</code>: <code>connector_name</code>, <code>object_type</code>, <code>platform</code>, <code>deactivate_omitted</code>)</td>
+</tr>
+<tr>
+<td><code>refresh_bundle</code></td>
+<td>builds a new bundle if data or policy changed (<code>args</code>: optional <code>platform</code>). A new bundle fires <code>bundle_change</code>; no change records "bundle unchanged"</td>
+</tr>
+<tr>
+<td><code>clean_up_bundles</code></td>
+<td>deletes bundles past retention</td>
+</tr>
+<tr>
+<td><code>clean_up_workflow_history</code></td>
+<td>deletes finished runs and their steps older than <code>workflow.history_retention_hours</code> (default 720, 30 days); queued and running runs are kept</td>
+</tr>
+<tr>
+<td><code>evaluate_policy</code></td>
+<td>runs the policy evaluator on a private OPA serving the current bundle</td>
+</tr>
+</tbody>
+</table>
+<p><code>args</code> are passed as keyword arguments. To add a new action, add one entry to <code>WorkflowRunner.actions</code>.
+An action can raise <code>SkipWorkflow</code> to end the run as <code>skipped</code>, or return a <code>StepResult</code> with a
+<code>result</code> line for the run history and an optional <code>event</code> that later steps can wait for and that
+queues the workflows triggered by it.</p>
+<h3 id="conditional-steps-when">Conditional steps (<code>when</code>)</h3>
+<p>A step with <code>when: &lt;event&gt;</code> runs only if an earlier step of the same run fired that event.
+Otherwise the step is recorded as <code>skipped</code> with the reason, the remaining steps don't run, and
+the run is <code>skipped</code>. Validation rejects a <code>when</code> that no earlier step can fire. Today the only
+event is <code>bundle_change</code>, fired by <code>refresh_bundle</code> when it built a new bundle:</p>
+<pre><code class="language-yaml">refresh_bundle:
+  trigger: {type: interval, interval_s: 30}
+  steps:
+    - action: refresh_bundle
+    - action: evaluate_policy
+      when: bundle_change
+</code></pre>
+<h3 id="behaviour">Behaviour</h3>
+<ul>
+<li>Steps run in order. The first failing or skipping step stops the run, and later steps don't run.</li>
+<li>A <code>skipped</code> run (nothing to do) triggers no <code>workflow_success</code> workflows. Events a step fired
+  (<code>bundle_change</code>) are queued even if a later step fails, since the bundle did change.</li>
+<li><strong>One run of a workflow at a time.</strong> A run waits for a database lock named after its workflow
+  (Postgres advisory lock, MySQL <code>GET_LOCK</code>). The lock belongs to the run's DB connection, so a
+  crashed worker releases it.</li>
+<li><strong>Triggers are folded together.</strong> While a run of a workflow is already <code>queued</code>, new triggers for
+  it don't queue another one; at most one run is running and one is waiting. Each run reads the
+  current state, so the waiting run covers every change before it.</li>
+<li>Config is validated at startup. An unknown trigger or action, an invalid cron, a missing
+  <code>interval_s</code>, an empty <code>steps</code> list, or <code>interval</code> used with <code>scheduler: kubernetes</code> raises an error.</li>
+<li>Events (<code>start</code>, <code>success</code>, <code>failure</code>) still go to the event logger.</li>
+</ul>
+<h3 id="chaining-workflows-workflow_success">Chaining workflows (<code>workflow_success</code>)</h3>
+<p>When a run succeeds, it queues every workflow whose trigger is <code>workflow_success</code> naming it. This works
+from any process: a Celery worker, a Kubernetes Job, or <code>run-workflow</code> in a terminal. A step
+can run as a Kubernetes Job and the follow-on workflows still run on Celery. The process
+only needs to reach <code>workflow.broker_url</code>.</p>
+<ul>
+<li>A failed run triggers nothing downstream.</li>
+<li>If the downstream can't be queued (for example, the broker is down), the upstream run stays <code>success</code>,
+  the downstream execution row is marked <code>failure</code>, and the error is logged.</li>
+<li>Validation rejects a trigger that names an unknown workflow, and any cycle (A → B → A).</li>
+</ul>
+<h3 id="scheduler-modes">Scheduler modes</h3>
+<ul>
+<li><strong>native</strong>: Celery beat schedules <code>cron</code> and <code>interval</code> workflows using Celery's own crontab.</li>
+<li><strong>kubernetes</strong>: <code>cli render-workflow-cronjobs --image &lt;img&gt; [--namespace --config-map --secret --enqueue]</code>
+  prints one CronJob per <code>cron</code> workflow. Each runs <code>run-workflow --name &lt;name&gt;</code> in-process by default
+  (or passes <code>--enqueue</code> to dispatch onto Celery), with <code>concurrencyPolicy: Forbid</code>, and a failed run
+  gives a non-zero exit code.</li>
+</ul>
+<h2 id="run-history">Run history</h2>
+<p>Migration <code>2d8939312db0</code> adds:</p>
+<ul>
+<li><code>workflow_executions</code>: <code>workflow_name</code>, <code>trigger_type</code>, <code>status</code> (queued, running, success, skipped, failure),
+  <code>error</code>, <code>created_at</code>, <code>started_at</code>, <code>completed_at</code></li>
+<li><code>workflow_step_executions</code>: <code>workflow_execution_id</code>, <code>step_index</code>, <code>action</code>, <code>status</code>, <code>error</code>,
+  <code>started_at</code>, <code>completed_at</code></li>
+</ul>
+<p>It also adds lineage:</p>
+<ul>
+<li><code>workflow_executions.triggered_by_execution_id</code>: the run whose success or event queued this one
+  (shown as <code>← #42</code> on the Workflows page). When triggers are folded together, the first one is kept.</li>
+<li><code>workflow_step_executions.result</code>: what the step did. <code>refresh_bundle</code> records
+  <code>new bundle &lt;etag&gt; (&lt;platform&gt;)</code> and <code>evaluate_policy</code> records <code>bundle &lt;etag&gt;: N grants (inserted, ...)</code>.
+  The evaluation names the bundle it actually used, which matters when several changes were folded into one run.</li>
+</ul>
+<p>If the broker is unreachable when a run is queued, the execution is marked <code>failure</code> rather than
+staying <code>queued</code>.</p>
+<pre><code class="language-sql">select e.id, e.workflow_name, e.trigger_type, e.triggered_by_execution_id, e.status, e.started_at,
+       s.step_index, s.action, s.status, s.result, s.error
+from workflow_executions e left join workflow_step_executions s on s.workflow_execution_id = e.id
+order by e.id desc, s.step_index;
+
+-- which bundle change triggered which evaluation
+select refresh.id as refresh_run, refresh.started_at as changed_at, refresh_step.result as built,
+       evaluate.id as evaluate_run, evaluate.status, evaluate_step.result as evaluated
+from workflow_executions evaluate
+join workflow_step_executions evaluate_step on evaluate_step.workflow_execution_id = evaluate.id
+join workflow_executions refresh on refresh.id = evaluate.triggered_by_execution_id
+join workflow_step_executions refresh_step on refresh_step.workflow_execution_id = refresh.id
+where evaluate_step.action = 'evaluate_policy' and refresh_step.action = 'refresh_bundle'
+order by evaluate.id desc;
+</code></pre>
+<h2 id="what-changed">What changed</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>moat/src/workflow/</code></td>
+<td>new: config model, Celery app and beat schedule, runner, CronJob renderer, tests</td>
+</tr>
+<tr>
+<td><code>moat/src/models/src/dbos/workflow_execution_dbo.py</code></td>
+<td>new history tables</td>
+</tr>
+<tr>
+<td><code>moat/src/alembic/versions/2d8939312db0_policy_evaluator_bundle_and_workflows.py</code></td>
+<td>migration (evaluator bundle columns and indexes, workflow tables)</td>
+</tr>
+<tr>
+<td><code>moat/src/worker/</code></td>
+<td>removed; its jobs are the default <code>refresh_bundle</code> and <code>clean_up_bundles</code> workflows</td>
+</tr>
+<tr>
+<td><code>moat/src/policy_evaluator/</code></td>
+<td><code>policy_evaluator.opa: private</code> (default) evaluates on a local OPA serving the evaluated bundle; <code>evaluate_on_bundle_change</code> removed</td>
+</tr>
+<tr>
+<td><code>moat/src/cli/src/cli.py</code></td>
+<td><code>run-workflow</code>, <code>render-workflow-cronjobs</code>; <code>start-worker</code> removed</td>
+</tr>
+<tr>
+<td><code>entrypoint.sh</code></td>
+<td><code>start-workflow-worker</code>, <code>start-workflow-scheduler</code></td>
+</tr>
+<tr>
+<td><code>docker-compose.yaml</code></td>
+<td><code>redis</code>, <code>moat_workflow_worker</code>, <code>moat_workflow_scheduler</code>; <code>moat_worker</code> removed</td>
+</tr>
+<tr>
+<td><code>kubernetes/</code></td>
+<td>worker container replaced by <code>workflow-worker</code> and <code>workflow-scheduler</code>; <code>redis.yaml</code> added</td>
+</tr>
+<tr>
+<td><code>scripts/start_workflows.sh</code></td>
+<td>runs Celery beat and a worker locally</td>
+</tr>
+<tr>
+<td><code>moat/config/*.yaml</code></td>
+<td><code>workflow.*</code> keys and a commented example; <code>config.workflow_demo.yaml</code> demo</td>
+</tr>
+<tr>
+<td><code>requirements.in</code> / <code>requirements.txt</code></td>
+<td><code>celery[redis]==5.5.3</code> (Linux-only <code>jeepney</code> and <code>secretstorage</code> pins kept by hand)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="running-locally">Running locally</h2>
+<p>The local setup uses the performance dataset by default: 1,244 users, 12,245 tables and its mock
+policy, committed in <code>moat/seed_data/performance</code> (regenerate with
+<code>python moat/src/_scripts/seed_db.py --generate-performance moat/seed_data/performance</code>). Add
+<code>--small</code> to the scripts for the small <code>moat/seed_data</code> and the real policies in <code>opa/</code>.</p>
+<p><strong>From the repo</strong> (fast to iterate):</p>
+<pre><code class="language-bash">./scripts/start_local.sh          # fresh postgres (5433) and redis (6380)
+./scripts/seed_and_view.sh        # migrate, seed, UI on :8000 (leave running)
+./scripts/start_workflows.sh      # second terminal: celery beat + worker on config.local.yaml
+</code></pre>
+<p><strong>In containers, end to end:</strong></p>
+<pre><code class="language-bash">./scripts/start_docker.sh                  # docker-compose.yaml, small seed, UI on :8001
+./scripts/start_docker.sh --performance    # docker-compose.performance.yaml, 1,244 users / 12,245 tables, UI on :8000
+./scripts/start_docker.sh [--performance] logs   # follow the worker and scheduler
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>docker-compose.yaml</code> (default)</th>
+<th><code>docker-compose.performance.yaml</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data</td>
+<td><code>moat/seed_data</code>, policies in <code>opa/</code></td>
+<td><code>moat/seed_data/performance</code> and its mock policy</td>
+</tr>
+<tr>
+<td>Config</td>
+<td><code>config.docker.yaml</code></td>
+<td><code>config.docker.performance.yaml</code></td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>the shared dev stack (OPA, Trino, Keycloak, ...); the script starts only moat, its worker, scheduler and their dependencies</td>
+<td>postgres (5433), redis (6380), moat, worker, scheduler; torn down and fresh on every start</td>
+</tr>
+</tbody>
+</table>
+<p>In both, the <code>moat</code> container migrates, seeds and serves the UI; the worker refreshes the bundle
+every 30s and evaluates policy in the same run when the bundle changed.</p>
+<p>Other commands:</p>
+<pre><code class="language-bash">export PYTHONPATH=moat/src CONFIG_FILE_PATH=moat/config/config.local.yaml
+python -m cli.src.cli run-workflow --name refresh_bundle --enqueue   # via Celery
+python -m cli.src.cli run-workflow --name refresh_bundle             # in-process
+python -m cli.src.cli render-workflow-cronjobs --image ghcr.io/moat-io/moat:dev
+</code></pre>
+<h3 id="verified-containerised-run-2026-12-10">Verified containerised run (2026-12-10)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Workflow</th>
+<th>Steps</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>refresh_bundle</code></td>
+<td>refresh_bundle, evaluate_policy</td>
+<td>success: new bundle, 8,020,411 grants inserted (OPA 65s, merge ~14 min on a 4 CPU / 4GB podman VM)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>refresh_bundle</code></td>
+<td>refresh_bundle, evaluate_policy</td>
+<td>skipped: bundle unchanged, evaluate_policy skipped</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>clean_up_workflow_history</code></td>
+<td>clean_up_workflow_history</td>
+<td>success: deleted 0 runs older than 1 hours</td>
+</tr>
+</tbody>
+</table>
+<h3 id="verified-worker-less-run-2026-12-08">Verified worker-less run (2026-12-08)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Workflow</th>
+<th>Started by</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>refresh_bundle</code></td>
+<td>interval</td>
+<td>success: new bundle, fired <code>bundle_change</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>evaluate_policy</code></td>
+<td><code>bundle_change</code></td>
+<td>success: private OPA on that bundle, 37 grants inserted</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>refresh_bundle</code></td>
+<td>interval</td>
+<td>skipped: "bundle unchanged", nothing downstream</td>
+</tr>
+</tbody>
+</table>
+<h3 id="verified-demo-run-2026-11-20">Verified demo run (2026-11-20)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Workflow</th>
+<th>Started by</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>by_hand_broken</code></td>
+<td>manual (<code>--enqueue</code>)</td>
+<td>failure at step 0 <code>ingest</code> (unknown connector); <code>evaluate_policy</code> skipped</td>
+</tr>
+<tr>
+<td>2, 4</td>
+<td><code>every_30s</code></td>
+<td>interval</td>
+<td><code>refresh_bundle</code> succeeded, about 30s apart</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>every_minute</code></td>
+<td>cron <code>* * * * *</code></td>
+<td><code>refresh_bundle</code> and <code>evaluate_policy</code> succeeded</td>
+</tr>
+</tbody>
+</table>
+<h3 id="verified-chaining-run-2026-11-20">Verified chaining run (2026-11-20)</h3>
+<p>With only the Celery worker running, <code>run-workflow --name every_minute</code> ran in-process, as a Kubernetes
+Job would. It succeeded (execution 5, exit 0) and queued <code>after_every_minute</code>, which the Celery
+worker then ran (execution 6, <code>workflow_success</code>, success).</p>
+<h2 id="tests">Tests</h2>
+<ul>
+<li><code>PYTHONPATH=moat/src ./venv/bin/pytest moat/src</code>: 250 passed on Postgres. Workflow tests mock the
+  Celery app, so they never reach a real broker.</li>
+<li>Not verified on MySQL: the local MySQL accepted connections but never answered, so the test fixture hung.</li>
+</ul>
+<h2 id="not-done-known-risks">Not done / known risks</h2>
+<ul>
+<li>Redis and Celery are now required for core moat: without them bundles are never refreshed.</li>
+<li>A queued run whose Celery message was lost (e.g. Redis restarted without persistence) blocks new
+  runs of its workflow for up to 6 hours, until the row counts as expired.</li>
+<li><code>evaluate-policy</code> from the CLI doesn't take the workflow lock, so it can run alongside a workflow
+  evaluation and insert duplicate results.</li>
+<li>The 8M-grant performance merge has not been seen to finish in reasonable time.</li>
+<li>Admin → Workflows in the UI shows a graph of how workflows start each other (coloured by last run), the configured workflows and the run history; it cannot start runs.</li>
+<li>Only success chaining exists; nothing triggers on failure.</li>
+<li>Kubernetes Jobs that chain into Celery need network access to the broker (Redis).</li>
+<li>Run only one Celery beat instance, or scheduled runs fire twice.</li>
+<li><code>task_acks_late</code> re-runs a task if its worker crashes mid-run. Redelivered runs skip executions that
+  already reached a terminal status and purge partial step rows from crashed <code>running</code> attempts before re-executing.</li>
+<li>The bundle generator logs "Generated bundle with output: Error:" with nothing after it, but the
+  bundle is still created. This comes from the existing bundle code and hasn't been investigated.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.expand", "navigation.path"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
