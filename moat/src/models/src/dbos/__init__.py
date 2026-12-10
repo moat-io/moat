@@ -11,3 +11,4 @@ from .ingestion_process_dbo import IngestionProcessDbo
 from .opa_bundle_dbo import OpaBundleDbo
 from .policy_evaluator_result_dbo import PolicyEvaluatorResultDbo
 from .workflow_execution_dbo import WorkflowExecutionDbo, WorkflowStepExecutionDbo
+from .role_dbo import RoleDbo

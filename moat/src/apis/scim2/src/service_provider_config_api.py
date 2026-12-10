@@ -1,11 +1,12 @@
 from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response
+from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.service_provider_config_api")
 bp = Blueprint(
     "scim2_service_provider_config",
     __name__,
-    url_prefix="/api/scim/v2/ServiceProviderConfig",
+    url_prefix=api_config.url_prefix + "ServiceProviderConfig",
 )
 
 

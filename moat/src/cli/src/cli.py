@@ -8,6 +8,7 @@ from models import ObjectTypeEnum
 from policy_evaluator import PolicyEvaluator
 from workflow import WorkflowRunner, render_cronjobs
 from workflow.src.workflow_config import WorkflowConfig
+from role_mapper import RoleMapper
 
 
 @click.group()
@@ -70,6 +71,12 @@ def run_workflow(name: str, enqueue: bool):
         return
     # non-zero exit so schedulers (e.g. kubernetes CronJobs) see the failure
     sys.exit(0 if workflow_runner.run(name=name) else 1)
+
+
+@cli.command()
+def map_acl_roles():
+    role_mapper: RoleMapper = RoleMapper()
+    role_mapper.map_roles()
 
 
 @cli.command()

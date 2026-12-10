@@ -21,7 +21,11 @@ class ScimUsersService(ScimServiceBase):
         Returns all groups which were defined by SCIM
         We cant return others because they might be deleted by SCIM and we won't have the payload anyway
         """
-        total_count: int = session.query(PrincipalDbo).count()
+        total_count: int = (
+            session.query(PrincipalDbo)
+            .filter(PrincipalDbo.source_type == ScimServiceBase.SOURCE_TYPE)
+            .count()
+        )
         groups: list[PrincipalDbo] = (
             session.query(PrincipalDbo)
             .filter(PrincipalDbo.source_type == ScimServiceBase.SOURCE_TYPE)

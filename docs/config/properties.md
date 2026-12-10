@@ -44,6 +44,28 @@ A secret value used for common operations.
 
 The path to the JSON file containing principal data.
 
+## `api.scim.scim_source`
+* Type: `string`
+* Default: `<none>`
+* Example: `identity-provider`
+
+Optional source identifier inserted into the path of all SCIM endpoints, between `/api/scim/v2/` and the endpoint
+(for example, `/api/scim/v2/identity-provider/Users`). When omitted, the SCIM paths remain unchanged.
+
+## `api.scim.scim_schema_path`
+* Type: `string`
+* Default: `moat/config`
+* Example: `/opt/moat/scim`
+
+Directory containing SCIM schema JSON files.
+
+## `api.scim.scim_schema_file_regex`
+* Type: `string`
+* Default: `scim_.*_schema\.json`
+* Example: `.*\.json`
+
+Regular expression matched against schema filenames in `api.scim.scim_schema_path`.
+
 ## `database.database`
 * Type: `string`
 * Default: `<none>`
@@ -368,40 +390,19 @@ own instead of sharing the result of their profile. Names that appear as
 strings in the policy, or that are not lowercase, are already evaluated on
 their own; use this for any other user whose access the policy decides by name.
 
-## `workflow.broker_url`
-* Type: `string`
-* Default: `redis://localhost:6379/0`
-* Example: `redis://moat-redis:6379/0`
-
-The Celery broker that queues workflow runs.
-
-## `workflow.history_retention_hours`
+## `role_mapper.max_resources_per_role`
 * Type: `integer`
-* Default: `720` (30 days)
-* Example: `"1"`
+* Default: `500`
+* Example: `500`
 
-How long workflow run history is kept, in hours. The `clean_up_workflow_history`
-action (run daily by default) deletes finished runs older than this, with their
-steps. Queued and running runs are never deleted.
+Maximum distinct ACL resources assigned to one generic role. Must be positive.
 
-## `workflow.scheduler`
-* Type: `enum`
-* Values: `native`, `kubernetes`
-* Default: `native`
-* Example: `kubernetes`
+## `role_mapper.max_users_per_role`
+* Type: `integer`
+* Default: `500`
+* Example: `500`
 
-`native` has Celery beat start `cron` and `interval` workflows.
-`kubernetes` leaves `cron` workflows to CronJobs printed by
-`cli render-workflow-cronjobs`.
-
-## `workflow.workflows`
-* Type: `map`
-* Default: `refresh_bundle` every minute, `clean_up_bundles` hourly and `clean_up_workflow_history` daily
-* Example: see `moat/config/config.yaml`
-
-Workflows by name, each a `trigger` and a list of `steps`. Setting this
-replaces the defaults, so keep a `refresh_bundle` workflow when overriding it.
-See [Workflows](../workflow.md).
+Maximum distinct principals assigned to one generic role. Must be positive.
 
 ## `trino_client.host`
 * Type: `string`
@@ -444,3 +445,38 @@ A JWT token used to authenticate with Trino. If this is supplied, then password 
 * Example: `true|false`
 
 If set to false, disables SSL hostname verification
+
+## `workflow.broker_url`
+* Type: `string`
+* Default: `redis://localhost:6379/0`
+* Example: `redis://moat-redis:6379/0`
+
+The Celery broker that queues workflow runs.
+
+## `workflow.history_retention_hours`
+* Type: `integer`
+* Default: `720` (30 days)
+* Example: `"1"`
+
+How long workflow run history is kept, in hours. The `clean_up_workflow_history`
+action (run daily by default) deletes finished runs older than this, with their
+steps. Queued and running runs are never deleted.
+
+## `workflow.scheduler`
+* Type: `enum`
+* Values: `native`, `kubernetes`
+* Default: `native`
+* Example: `kubernetes`
+
+`native` has Celery beat start `cron` and `interval` workflows.
+`kubernetes` leaves `cron` workflows to CronJobs printed by
+`cli render-workflow-cronjobs`.
+
+## `workflow.workflows`
+* Type: `map`
+* Default: `refresh_bundle` every minute, `clean_up_bundles` hourly and `clean_up_workflow_history` daily
+* Example: see `moat/config/config.yaml`
+
+Workflows by name, each a `trigger` and a list of `steps`. Setting this
+replaces the defaults, so keep a `refresh_bundle` workflow when overriding it.
+See [Workflows](../workflow.md).

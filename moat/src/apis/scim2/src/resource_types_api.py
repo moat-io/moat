@@ -1,9 +1,12 @@
 from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response
+from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.resource_types_api")
 bp = Blueprint(
-    "scim2_resource_types", __name__, url_prefix="/api/scim/v2/ResourceTypes"
+    "scim2_resource_types",
+    __name__,
+    url_prefix=api_config.url_prefix + "ResourceTypes",
 )
 
 
