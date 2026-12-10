@@ -89,14 +89,8 @@ class AppConfigModelBase:
 
             if hasattr(instance, attr_name):
                 if isinstance(getattr(instance, attr_name), bool):
-                    value = (
-                        value
-                        if isinstance(value, bool)
-                        else str(value).lower() == "true"
-                    )
-                elif isinstance(getattr(instance, attr_name), int) and not isinstance(
-                    value, bool
-                ):
+                    value = value.lower() == "true"
+                elif isinstance(getattr(instance, attr_name), int):
                     try:
                         value = int(value)
                     except Exception:

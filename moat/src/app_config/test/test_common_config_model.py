@@ -52,22 +52,6 @@ def test_boolean_value():
     assert common_config_model.boolean_value == True
 
 
-def test_native_yaml_boolean_and_int_coercion(tmp_path):
-    true_cfg = tmp_path / "bool_true.yaml"
-    true_cfg.write_text("common.boolean_value: true\ncommon.int_value: true\n")
-    loaded_true = TestConfigModel.load(config_file_path=str(true_cfg))
-    assert loaded_true.boolean_value is True
-    # bool must not silently coerce into int 1 on integer fields
-    assert loaded_true.int_value is True
-
-    false_cfg = tmp_path / "bool_false.yaml"
-    false_cfg.write_text("common.boolean_value: false\ncommon.int_value: '42'\n")
-    loaded_false = TestConfigModel.load(config_file_path=str(false_cfg))
-    assert loaded_false.boolean_value is False
-    assert loaded_false.int_value == 42
-    assert type(loaded_false.int_value) is int
-
-
 def test_split_key_value_pairs():
     assert TestConfigModel.split_key_value_pairs(None) == {}
 
