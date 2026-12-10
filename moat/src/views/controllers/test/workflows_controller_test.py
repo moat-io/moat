@@ -59,7 +59,8 @@ def test_get_definitions_returns_configured_workflows_with_latest_execution(
 def test_get_executions_paginated_and_get_steps_compute_durations(
     database_empty: Database,
 ) -> None:
-    started = datetime.now(timezone.utc)
+    # whole seconds, as MySQL DATETIME columns drop fractions
+    started = datetime.now(timezone.utc).replace(microsecond=0)
     with database_empty.Session.begin() as session:
         execution = WorkflowExecutionRepository.create_execution(
             session=session,
@@ -72,7 +73,7 @@ def test_get_executions_paginated_and_get_steps_compute_durations(
             session=session,
             execution_id=execution.id,
             started_at=started,
-            completed_at=started + timedelta(seconds=3.5),
+            completed_at=started + timedelta(seconds=3),
         )
         WorkflowExecutionRepository.create_step_execution(
             session=session,
@@ -82,7 +83,7 @@ def test_get_executions_paginated_and_get_steps_compute_durations(
             status="success",
             result="new bundle abc (trino)",
             started_at=started,
-            completed_at=started + timedelta(seconds=1.25),
+            completed_at=started + timedelta(seconds=1),
         )
         WorkflowExecutionRepository.create_step_execution(
             session=session,
@@ -90,7 +91,7 @@ def test_get_executions_paginated_and_get_steps_compute_durations(
             step_index=1,
             action="evaluate_policy",
             status="running",
-            started_at=started + timedelta(seconds=1.25),
+            started_at=started + timedelta(seconds=1),
             completed_at=None,
         )
         execution_id = execution.id
@@ -106,8 +107,8 @@ def test_get_executions_paginated_and_get_steps_compute_durations(
 
         assert count == 1
         assert rows[0]["execution"].id == execution_id
-        assert rows[0]["duration_s"] == 3.5
+        assert rows[0]["duration_s"] == 3
         assert [(s["step"].action, s["duration_s"]) for s in steps] == [
-            ("refresh_bundle", 1.25),
+            ("refresh_bundle", 1),
             ("evaluate_policy", None),
         ]
