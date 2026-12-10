@@ -13,9 +13,7 @@ For the configured `policy_evaluator.platform`, the evaluator:
 1. Loads the principals, data objects and rego files from the platform's
    current OPA bundle (the latest row in `opa_bundles`), so grouping uses
    exactly what OPA evaluates against. `None` principals are dropped and every
-   principal must have a `groups` list. Users named in an `allowed_principals`
-   set in the rego but missing from the data are added with empty groups and
-   attributes. Principal `fq_name`s are looked up in the database by
+   principal must have a `groups` list. Principal `fq_name`s are looked up in the database by
    `user_name`; principals missing from the database are skipped. Table
    resources (`catalog.schema.table`) for the platform come from the database.
 2. Collects every quoted string in the rego, lowercased, as the policy's

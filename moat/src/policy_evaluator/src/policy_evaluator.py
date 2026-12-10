@@ -48,13 +48,6 @@ class Profile:
         return self.members[0]
 
 
-def _strip_rego_comments(text: str) -> str:
-    """Remove `#` line comments without touching `#` inside quoted or raw strings."""
-    return _REGO_TOKEN_PATTERN.sub(
-        lambda m: "" if m.group(0).startswith("#") else m.group(0), text
-    )
-
-
 def _unescape_rego_quoted(quoted: str) -> str:
     try:
         return json.loads(f'"{quoted}"')
@@ -73,18 +66,6 @@ def collect_literals(rego_texts: list[str]) -> set[str]:
             elif raw:
                 literals.add(raw.lower())
     return literals
-
-
-def fast_path_users(rego_texts: list[str]) -> set[str]:
-    """Users named in an allowed_principals set, who may be allowed without being in the data."""
-    return {
-        name
-        for text in rego_texts
-        for match in re.finditer(
-            r"allowed_principals\s*:?=\s*\{([^}]*)\}", _strip_rego_comments(text)
-        )
-        for name in re.findall(r'"([^"]*)"', match.group(1))
-    }
 
 
 def canonical(value):
@@ -324,9 +305,9 @@ class PolicyEvaluator:
         return opa_bundle, data[self.config.platform], rego_texts
 
     def _load_users(
-        self, principals: dict, rego_texts: list[str], fq_names: dict[str, str]
+        self, principals: dict, fq_names: dict[str, str]
     ) -> dict[str, dict]:
-        """Bundle principals plus fast-path users, limited to those known to the DB."""
+        """Bundle principals, limited to those known to the DB."""
         principals = {
             name: principal
             for name, principal in principals.items()
@@ -341,12 +322,6 @@ class PolicyEvaluator:
             raise ValueError(
                 f"Principals without a groups list: {missing_groups[:10]}"
             )
-
-        fast_path: list[str] = sorted(fast_path_users(rego_texts) - principals.keys())
-        if fast_path:
-            logger.info(f"Adding fast-path users from allowed_principals: {fast_path}")
-        for name in fast_path:
-            principals[name] = {"attributes": [], "groups": []}
 
         missing_from_db: list[str] = sorted(principals.keys() - fq_names.keys())
         if missing_from_db:
@@ -367,7 +342,7 @@ class PolicyEvaluator:
         tables: list[str],
     ) -> list[Tuple[str, str]]:
         started: float = time.monotonic()
-        users: dict[str, dict] = self._load_users(principals, rego_texts, fq_names)
+        users: dict[str, dict] = self._load_users(principals, fq_names)
         logger.info(f"Loaded {len(users)} users and {len(tables)} tables")
 
         literals: set[str] = collect_literals(rego_texts)

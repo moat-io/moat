@@ -18,7 +18,6 @@ from ..src.policy_evaluator import (
     Profile,
     SelfCheckError,
     collect_literals,
-    fast_path_users,
     group,
     table_key,
     user_key,
@@ -215,13 +214,12 @@ def _grants(evaluator: PolicyEvaluator, principals: dict, data_objects: dict, re
     )
 
 
-def test_literals_and_fast_path_users() -> None:
+def test_collect_literals() -> None:
     rego = 'allowed_principals := {"svc_admin", "Ops"}\nallow if input.x == `Raw::Thing`\nallow if "Class::OPEN" in y'
     assert collect_literals([rego]) == {"svc_admin", "ops", "raw::thing", "class::open"}
-    assert fast_path_users([rego]) == {"svc_admin", "Ops"}
 
 
-def test_literals_and_fast_path_users_ignore_comments_and_unescape_quotes() -> None:
+def test_collect_literals_ignores_comments_and_unescapes_quotes() -> None:
     rego = "\n".join(
         [
             '# Don"t treat unmatched quotes or `backticks in comments as strings',
@@ -231,7 +229,6 @@ def test_literals_and_fast_path_users_ignore_comments_and_unescape_quotes() -> N
         ]
     )
     assert collect_literals([rego]) == {"svc_admin", 'a"b#1'}
-    assert fast_path_users([rego]) == {"svc_admin"}
 
 
 @mock.patch.object(PolicyEvaluatorConfig, "group_profiles", False)
@@ -406,12 +403,6 @@ def test_special_users_get_their_own_profile() -> None:
     evaluator.config.special_users = " dave ,unknown"
     _grants(evaluator, ROLES, OBJECTS)
     assert "dave" in {call.kwargs["username"] for call in evaluator.opa_client.filter_tables_batch.call_args_list}
-
-
-def test_fast_path_user_added_with_empty_profile() -> None:
-    evaluator = _evaluator(lambda user, table: user == "svc_admin")
-    grants = _grants(evaluator, ROLES, OBJECTS, rego='allowed_principals := {"svc_admin"}')
-    assert grants == {("fq.svc_admin", table) for table in OBJECTS}
 
 
 def test_principal_without_groups_list_fails() -> None:
