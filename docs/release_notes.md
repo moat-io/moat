@@ -65,6 +65,8 @@
 - Added the Moatio SCIM User extension schema with Moat-specific identity fields
   and structured user attributes. SCIM users can now provide attributes as a
   list of `Key`/`Values` entries.
+- SCIM ServiceProviderConfig and ResourceTypes responses now include URLs
+  that respect the configured source-specific `url_prefix`.
 
 ### Configuration Changes
 
