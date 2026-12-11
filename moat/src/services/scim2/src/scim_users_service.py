@@ -116,7 +116,7 @@ class ScimUsersService(ScimServiceBase):
     def _merge_attributes_on_principal(
         session, principal: PrincipalDbo, scim_payload: dict
     ) -> None:
-        attributes: dict = (
+        attributes: dict | list = (
             ScimServiceBase._get_jsonpath_attribute(
                 # TODO: HACK: Fix this
                 copy.deepcopy(scim_payload),
@@ -125,7 +125,13 @@ class ScimUsersService(ScimServiceBase):
             or {}
         )
 
-        # attributes should be a dict, with scalar or simple list values
+        if isinstance(attributes, list):
+            attributes = {item["Key"]: item.get("Values", []) for item in attributes}
+        elif not isinstance(attributes, dict):
+            raise TypeError(
+                "SCIM attributes must be an object or a list of key/value objects"
+            )
+
         for attribute_key, attribute_value in attributes.items():
             if isinstance(attribute_value, list):  # flatten
                 attributes[attribute_key] = ",".join([a for a in attribute_value])
