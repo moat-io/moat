@@ -28,7 +28,12 @@ def get_resource_types():
                 "endpoint": "/Users",
                 "description": "User Account",
                 "schema": "urn:ietf:params:scim:schemas:core:2.0:User",
-                "schemaExtensions": [],
+                "schemaExtensions": [
+                    {
+                        "schema": "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+                        "required": False,
+                    },
+                ],
                 "meta": {
                     "location": "/ResourceTypes/User",
                     "resourceType": "ResourceType",
@@ -77,7 +82,12 @@ def get_resource_type_user():
         "endpoint": "/Users",
         "description": "User Account",
         "schema": "urn:ietf:params:scim:schemas:core:2.0:User",
-        "schemaExtensions": [],
+        "schemaExtensions": [
+            {
+                "schema": "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+                "required": False,
+            },
+        ],
         "meta": {
             "location": "/ResourceTypes/User",
             "resourceType": "ResourceType",

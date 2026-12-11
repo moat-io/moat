@@ -43,7 +43,7 @@ api.opa.api_key: bearer-token
 api.scim.auth_method: api-key
 api.scim.api_key: scim-token
 
-scim.principal_attributes_jsonpath: "$.'urn:ietf:params:scim:custom'"
+scim.principal_attributes_jsonpath: "$.'urn:ietf:params:scim:schemas:extension:moatio:2.0:User'.attributes"
 
 event_logger.type: http
 event_logger.http.url: http://localhost:9000/event

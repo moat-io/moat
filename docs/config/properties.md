@@ -54,10 +54,11 @@ Optional source identifier inserted into the path of all SCIM endpoints, between
 
 ## `api.scim.scim_schema_path`
 * Type: `string`
-* Default: `moat/config`
+* Default: bundled SCIM API `schema/` directory
 * Example: `/opt/moat/scim`
 
-Directory containing SCIM schema JSON files.
+Directory containing SCIM schema JSON files. The bundled default is resolved relative to the SCIM API package, so it
+does not depend on the application's working directory.
 
 ## `api.scim.scim_schema_file_regex`
 * Type: `string`

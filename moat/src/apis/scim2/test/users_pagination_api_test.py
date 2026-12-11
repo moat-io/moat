@@ -26,14 +26,20 @@ def test_get_users_with_pagination_empty(flask_test_client: FlaskClient):
 
 def test_get_users_with_pagination(flask_test_client: FlaskClient):
     user_data = {
-        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+        "schemas": [
+            "urn:ietf:params:scim:schemas:core:2.0:User",
+            "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+        ],
         "userName": "alice.cooper",
         "name": {"givenName": "Alice", "familyName": "Cooper"},
-        "emails": [
-            {"value": "alice.cooper@moat.io", "primary": True},
-            {"value": "alice.cooper@hotmail.com"},
-        ],
+        "email": "alice.cooper@moat.io",
         "active": True,
+        "urn:ietf:params:scim:schemas:extension:moatio:2.0:User": {
+            "attributes": [],
+            "trinoUsername": "alice.cooper",
+            "entraObjectId": "1234567890",
+            "redshiftUsername": "alice.cooper",
+        },
     }
 
     for i in range(0, 10):
