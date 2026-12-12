@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask.testing import FlaskClient
 from database import Database
-from models import PolicyEvaluatorResultDbo
+from test.policy_evaluator_grants import add_current_grants, remove_grants
 
 
 def test_list_acls_filters_orders_and_paginates(
@@ -11,34 +11,29 @@ def test_list_acls_filters_orders_and_paginates(
 ) -> None:
     now = datetime(2026, 11, 9, tzinfo=timezone.utc)
     with database_empty.Session.begin() as session:
-        rows = [
-            PolicyEvaluatorResultDbo(
+        rows = add_current_grants(session, [
+            dict(
                 platform="acl-api-platform",
                 principal_fq_name="test/alice",
                 resource_fq_name="catalog.sales.customers",
                 action="FilterTables",
-                active=True,
                 record_created_date=now,
             ),
-            PolicyEvaluatorResultDbo(
+            dict(
                 platform="acl-api-platform",
                 principal_fq_name="test/bob",
                 resource_fq_name="catalog.sales.orders",
                 action="FilterTables",
-                active=False,
                 record_created_date=now - timedelta(days=2),
             ),
-            PolicyEvaluatorResultDbo(
+            dict(
                 platform="other-platform",
                 principal_fq_name="test/charlie",
                 resource_fq_name="catalog.sales.customers_archive",
                 action="FilterTables",
-                active=True,
                 record_created_date=now,
             ),
-        ]
-        session.add_all(rows)
-        session.flush()
+        ])
         row_ids: list[int] = [row.id for row in rows]
 
     granted_after = (now - timedelta(days=1)).isoformat().replace("+00:00", "Z")
@@ -87,9 +82,7 @@ def test_list_acls_filters_orders_and_paginates(
     ]
 
     with database_empty.Session.begin() as session:
-        session.query(PolicyEvaluatorResultDbo).filter(
-            PolicyEvaluatorResultDbo.id.in_(row_ids)
-        ).delete(synchronize_session=False)
+        remove_grants(session, row_ids)
 
 
 def test_list_acls_uses_configured_default_page_size(

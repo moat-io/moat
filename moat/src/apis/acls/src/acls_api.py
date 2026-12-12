@@ -21,7 +21,8 @@ class AclResultSchema(Schema):
     platform = fields.String(required=True)
     principal = fields.String(attribute="principal_fq_name", required=True)
     resource = fields.String(attribute="resource_fq_name", required=True)
-    access = fields.Boolean(attribute="active", required=True)
+    # every listed grant is current; kept for API compatibility
+    access = fields.Boolean(required=True)
     granted_at = fields.DateTime(
         attribute="record_created_date",
         format="%Y-%m-%dT%H:%M:%S.%f%z",
@@ -45,7 +46,7 @@ class AclQuerySchema(Schema):
     sort_by = fields.String(
         load_default="granted_at",
         validate=validate.OneOf(
-            ["platform", "principal", "resource", "access", "granted_at"]
+            ["platform", "principal", "resource", "granted_at"]
         ),
     )
     sort_order = fields.String(
@@ -60,7 +61,6 @@ SORT_COLUMNS: dict[str, str] = {
     "platform": "platform",
     "principal": "principal_fq_name",
     "resource": "resource_fq_name",
-    "access": "active",
     "granted_at": "record_created_date",
 }
 
@@ -100,7 +100,7 @@ def list_acls(query_args: dict):
                 "platform": record.platform,
                 "principal_fq_name": record.principal_fq_name,
                 "resource_fq_name": record.resource_fq_name,
-                "active": record.active,
+                "access": True,
                 "record_created_date": record.record_created_date,
             }
             for record in records

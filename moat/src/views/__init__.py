@@ -6,3 +6,4 @@ from .src.policies_view import bp as policies_bp
 from .src.bundles_view import bp as bundles_bp
 from .src.acls_view import bp as acls_bp
 from .src.workflows_view import bp as workflows_bp
+from .src.etags_view import bp as etags_bp

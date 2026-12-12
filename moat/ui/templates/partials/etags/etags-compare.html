@@ -1,0 +1,77 @@
+{% set compare_url = url_for('etags.compare') %}
+{% if error %}
+<div class="m-4 p-4 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400" role="alert">{{ error }}</div>
+{% elif comparison %}
+{% set tab = "flex-1 p-4 text-left rounded-lg border-2 transition" %}
+<div class="grid gap-4 p-4 sm:grid-cols-3">
+    {% for change, label, count, colour in [
+        ("added", "Added", comparison.added, "text-green-700 dark:text-green-400"),
+        ("removed", "Removed", comparison.removed, "text-red-700 dark:text-red-400"),
+    ] %}
+    <button type="button"
+            hx-get="{{ compare_url }}"
+            hx-target="#etags-compare"
+            hx-include="#etags-form"
+            hx-vals='{"change": "{{ change }}", "page_number": 0, "page_size": {{ query.page_size }}}'
+            aria-pressed="{{ 'true' if query.change == change else 'false' }}"
+            class="{{ tab }} {{ 'border-primary-600 bg-primary-50 dark:bg-gray-700' if query.change == change else 'border-gray-200 bg-white hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700' }}">
+        <span class="block text-sm text-gray-500 dark:text-gray-400">{{ label }}</span>
+        <span class="block text-2xl font-semibold {{ colour }}">{{ "{:,}".format(count) }}</span>
+    </button>
+    {% endfor %}
+    <div class="{{ tab }} border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <span class="block text-sm text-gray-500 dark:text-gray-400">Unchanged</span>
+        <span class="block text-2xl font-semibold text-gray-900 dark:text-white">{{ "{:,}".format(comparison.unchanged) }}</span>
+    </div>
+</div>
+
+<div class="overflow-auto max-h-[calc(100vh-28rem)] min-h-[12rem] px-4">
+    <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-600">
+        <thead class="sticky top-0 z-10 bg-gray-100 dark:bg-gray-700">
+        <tr>
+            <th scope="col" class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">Principal</th>
+            <th scope="col" class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">Resource</th>
+            <th scope="col" class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">First granted by</th>
+        </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+        {% for grant in comparison.grants %}
+        <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+            <td class="moat-cell text-sm font-semibold text-gray-900 dark:text-white">{{ grant.principal_fq_name }}</td>
+            <td class="moat-cell text-sm text-gray-500 dark:text-gray-400">{{ grant.resource_fq_name }}</td>
+            <td class="moat-cell text-sm font-mono text-gray-500 dark:text-gray-400">{{ grant.bundle_e_tag or "" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="p-4 text-sm text-gray-500 dark:text-gray-400">No grants {{ query.change }}.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% set first = query.page_number * query.page_size %}
+{% set last = [first + query.page_size, comparison.record_count] | min %}
+<div class="flex items-center justify-between p-4 border-t border-gray-200 dark:border-gray-700">
+    <span class="text-sm text-gray-500 dark:text-gray-400">
+        {% if comparison.record_count %}
+        Showing <span class="font-semibold text-gray-900 dark:text-white">{{ first + 1 }} - {{ last }}</span>
+        of <span class="font-semibold text-gray-900 dark:text-white">{{ "{:,}".format(comparison.record_count) }}</span>
+        {% endif %}
+    </span>
+    <div class="flex gap-3">
+        {% for label, page, disabled in [
+            ("Previous", query.page_number - 1, query.page_number == 0),
+            ("Next", query.page_number + 1, last >= comparison.record_count),
+        ] %}
+        <button type="button"
+                hx-get="{{ compare_url }}"
+                hx-target="#etags-compare"
+                hx-include="#etags-form"
+                hx-vals='{"change": "{{ query.change }}", "page_number": {{ page }}, "page_size": {{ query.page_size }}}'
+                {{ "disabled" if disabled }}
+                class="px-3 py-2 text-sm font-medium text-white rounded-lg bg-primary-700 hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-primary-600 dark:hover:bg-primary-700">
+            {{ label }}
+        </button>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
