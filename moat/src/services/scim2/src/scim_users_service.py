@@ -9,7 +9,28 @@ logger: Logger = get_logger("scim2.service.users")
 scim_config = ScimConfig.load()
 
 
+class ScimExternalIdConflictError(Exception):
+    """Raised when a SCIM User is created with an externalId already in use."""
+
+
 class ScimUsersService(ScimServiceBase):
+    USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
+    MOATIO_USER_SCHEMA = "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
+    USER_PAYLOAD_TEMPLATE = {
+        "schemas": [USER_SCHEMA, MOATIO_USER_SCHEMA],
+        "id": None,
+        "externalId": None,
+        "userName": None,
+        "name": {"givenName": None, "familyName": None},
+        "email": None,
+        "active": None,
+        MOATIO_USER_SCHEMA: {
+            "attributes": [],
+            "trinoUsername": None,
+            "entraObjectId": None,
+            "redshiftUsername": None,
+        },
+    }
 
     @staticmethod
     def get_users(
@@ -36,6 +57,64 @@ class ScimUsersService(ScimServiceBase):
         return total_count, groups
 
     @staticmethod
+    def to_scim_payload(principal: PrincipalDbo) -> dict:
+        """Rebuild a SCIM User from its normalized database fields."""
+        payload = copy.deepcopy(ScimUsersService.USER_PAYLOAD_TEMPLATE)
+        payload.update(
+            {
+                "id": principal.source_uid,
+                "externalId": principal.external_id,
+                "userName": principal.user_name,
+                "name": {
+                    "givenName": principal.first_name,
+                    "familyName": principal.last_name,
+                },
+                "email": principal.email,
+                "active": principal.active,
+            }
+        )
+        payload[ScimUsersService.MOATIO_USER_SCHEMA]["attributes"] = [
+            {
+                "Key": attribute.attribute_key,
+                "Values": (
+                    attribute.attribute_value.split(",")
+                    if attribute.attribute_value is not None
+                    else []
+                ),
+            }
+            for attribute in principal.attributes
+        ]
+        identity_fields = ScimUsersService.get_scim_identity_fields(principal)
+        payload[ScimUsersService.MOATIO_USER_SCHEMA].update(
+            {key: value for key, value in identity_fields.items() if value is not None}
+        )
+        for key, value in identity_fields.items():
+            if value is None:
+                payload[ScimUsersService.MOATIO_USER_SCHEMA].pop(key)
+        if principal.external_id is None:
+            payload.pop("externalId")
+        return payload
+
+    @staticmethod
+    def get_scim_identity_fields(principal: PrincipalDbo) -> dict[str, str | None]:
+        return {
+            "trinoUsername": principal.trino_username,
+            "entraObjectId": principal.entra_object_id,
+            "redshiftUsername": principal.redshift_username,
+        }
+
+    @staticmethod
+    def set_scim_identity_fields(
+        principal: PrincipalDbo,
+        trino_username: str | None,
+        entra_object_id: str | None,
+        redshift_username: str | None,
+    ) -> None:
+        principal.trino_username = trino_username
+        principal.entra_object_id = entra_object_id
+        principal.redshift_username = redshift_username
+
+    @staticmethod
     def get_user_by_id(session, source_uid: str) -> PrincipalDbo:
         return (
             session.query(PrincipalDbo)
@@ -44,14 +123,21 @@ class ScimUsersService(ScimServiceBase):
         )
 
     @staticmethod
-    def user_exists(session, source_uid: str) -> bool:
-        return (
-            ScimUsersService.get_user_by_id(session=session, source_uid=source_uid)
-            is not None
-        )
-
-    @staticmethod
     def create_user(session, scim_payload: dict) -> dict:
+        external_id = scim_payload.get("externalId")
+        if external_id is not None and (
+            session.query(PrincipalDbo)
+            .filter(
+                PrincipalDbo.source_type == ScimUsersService.SOURCE_TYPE,
+                PrincipalDbo.external_id == external_id,
+            )
+            .first()
+            is not None
+        ):
+            raise ScimExternalIdConflictError(
+                f"User with externalId {external_id} already exists"
+            )
+
         principal = ScimUsersService.update_user(
             session=session,
             scim_payload=scim_payload,
@@ -94,6 +180,15 @@ class ScimUsersService(ScimServiceBase):
 
         principal.active = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.principal_active_jsonpath
+        )
+
+        moatio_user = scim_payload.get(ScimUsersService.MOATIO_USER_SCHEMA, {})
+        principal.external_id = scim_payload.get("externalId")
+        ScimUsersService.set_scim_identity_fields(
+            principal=principal,
+            trino_username=moatio_user.get("trinoUsername"),
+            entra_object_id=moatio_user.get("entraObjectId"),
+            redshift_username=moatio_user.get("redshiftUsername"),
         )
 
         principal.source_type = ScimUsersService.SOURCE_TYPE

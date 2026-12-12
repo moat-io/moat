@@ -13,6 +13,7 @@ ALICE_USER_DATA = {
         "urn:ietf:params:scim:schemas:core:2.0:User",
         MOATIO_SCHEMA,
     ],
+    "externalId": "alice.cooper@source",
     "userName": "alice.cooper",
     "name": {"givenName": "Alice", "familyName": "Cooper"},
     "email": "alice.cooper@moat.io",
@@ -89,6 +90,7 @@ def test_create_user(flask_test_client: FlaskClient, database_empty: Database):
             assert principal.user_name == "alice.cooper"
             assert principal.email == "alice.cooper@moat.io"
             assert principal.source_uid == "12345678-1234-5678-1234-567812345678"
+            assert principal.external_id == "alice.cooper@source"
             assert principal.source_type == "scim"
             assert principal.active is True
             assert [
@@ -258,13 +260,9 @@ def test_update_user_not_found(flask_test_client: FlaskClient):
         headers={"Authorization": "Bearer scim-token"},
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 201
     assert response.headers["Content-Type"] == "application/scim+json"
-    assert response.json == {
-        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-        "detail": f"User with ID c0835e00-1859-4927-8293-e2fd064fda0a not found",
-        "status": 404,
-    }
+    assert response.json["id"]
 
 
 def test_delete_user(flask_test_client: FlaskClient):
@@ -304,7 +302,13 @@ def assert_attributes_match(
     assert actual_attributes == sorted(expected_attributes)
 
 
-def test_create_user_with_source_id(flask_test_client: FlaskClient, database_empty: Database):
+@patch(
+    "apis.scim2.src.users_api.create_id",
+    return_value="generated-by-moat",
+)
+def test_create_user_with_source_id(
+    _create_id, flask_test_client: FlaskClient, database_empty: Database
+):
     """
     A post to this endpoint should create a new user in the database.
     If this username already exists, the endpoint should return a 409 error.
@@ -317,7 +321,8 @@ def test_create_user_with_source_id(flask_test_client: FlaskClient, database_emp
             "urn:ietf:params:scim:schemas:core:2.0:User",
             MOATIO_SCHEMA,
         ],
-        "id": "bob.builder@moat.io",  # has a pre-defined ID :/
+        "id": "client-defined-id",
+        "externalId": "bob.builder@source",
         "userName": "bob.builder",
         "name": {"givenName": "Bob", "familyName": "Builder"},
         "email": "bob.builder@moat.io",
@@ -345,13 +350,13 @@ def test_create_user_with_source_id(flask_test_client: FlaskClient, database_emp
     assert response.headers["Content-Type"] == "application/scim+json"
     response_payload: dict = response.get_json()
 
-    # we should get the same content back with the supplied user id
-    assert response_payload == user_data
+    # Moat owns id; externalId is returned unchanged.
+    assert response_payload == user_data | {"id": "generated-by-moat"}
 
     with database_empty.Session.begin() as session:
         principal: PrincipalDbo | None = (
             session.query(PrincipalDbo)
-            .filter(PrincipalDbo.source_uid == "bob.builder@moat.io")
+            .filter(PrincipalDbo.source_uid == "generated-by-moat")
             .first()
         )
         assert principal is not None
@@ -361,9 +366,10 @@ def test_create_user_with_source_id(flask_test_client: FlaskClient, database_emp
         assert principal.last_name == "Builder"
         assert principal.user_name == "bob.builder"
         assert principal.email == "bob.builder@moat.io"
-        assert principal.source_uid == "bob.builder@moat.io"
+        assert principal.source_uid == "generated-by-moat"
+        assert principal.external_id == "bob.builder@source"
         assert principal.source_type == "scim"
-        assert principal.scim_payload == user_data
+        assert principal.scim_payload == user_data | {"id": "generated-by-moat"}
 
         # custom schema items should map to attributes on the PrincipalDbo model
         assert_attributes_match(
@@ -379,7 +385,7 @@ def test_create_user_with_source_id(flask_test_client: FlaskClient, database_emp
 def _get_updated_attributes(
     client: FlaskClient, db: Database, user_data: dict
 ) -> list[Tuple[str, str]]:
-    user_id: str = "bob.builder@moat.io"
+    user_id: str = "generated-by-moat"
     response = client.put(
         f"/api/scim/v2/Users/{user_id}",
         data=json.dumps(user_data),
@@ -394,7 +400,7 @@ def _get_updated_attributes(
     with db.Session.begin() as session:
         principal: PrincipalDbo | None = (
             session.query(PrincipalDbo)
-            .filter(PrincipalDbo.source_uid == "bob.builder@moat.io")
+            .filter(PrincipalDbo.source_uid == "generated-by-moat")
             .first()
         )
         assert principal is not None
@@ -404,7 +410,7 @@ def _get_updated_attributes(
     return actual_attributes
 
 
-def _get_user_data(client: FlaskClient, user_id: str = "bob.builder@moat.io") -> dict:
+def _get_user_data(client: FlaskClient, user_id: str = "generated-by-moat") -> dict:
     response = client.get(
         f"/api/scim/v2/Users/{user_id}",
         headers={"Authorization": "Bearer scim-token"},

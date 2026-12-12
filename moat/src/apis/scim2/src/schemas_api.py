@@ -36,12 +36,15 @@ def get_schemas():
 
     This endpoint returns information about the schemas supported by the SCIM service provider.
     """
+    logger.info("Listing SCIM Schemas")
     schema_list: list[dict] = load_schemas()
     schemas = {
         "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
         "totalResults": len(schema_list),
         "Resources": schema_list,
     }
+    logger.debug("SCIM Schemas response payload: %s", schemas)
+    logger.info("Returning %s SCIM Schemas", len(schema_list))
 
     response: Response = make_response(
         jsonify(schemas),
@@ -55,22 +58,26 @@ def get_schema(schema_id):
     """
     Get the schema with the given ID.
     """
+    logger.info("Getting SCIM Schema id=%s", schema_id)
     schema = next(
         (schema for schema in load_schemas() if schema.get("id") == schema_id),
         None,
     )
     if schema is None:
+        logger.info("SCIM Schema not found id=%s", schema_id)
+        error_payload = {
+            "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+            "detail": f"Schema with ID {schema_id} not found",
+            "status": 404,
+        }
+        logger.debug("SCIM Schema GET response payload: %s", error_payload)
         response: Response = make_response(
-            jsonify(
-                {
-                    "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-                    "detail": f"Schema with ID {schema_id} not found",
-                    "status": 404,
-                }
-            ),
+            jsonify(error_payload),
             404,
         )
     else:
+        logger.debug("SCIM Schema GET response payload: %s", schema)
+        logger.info("Retrieved SCIM Schema id=%s", schema_id)
         response = make_response(jsonify(schema))
     response.headers["Content-Type"] = "application/scim+json"
     return response

@@ -16,6 +16,17 @@
             "uniqueness": "server"
         },
         {
+            "name": "externalId",
+            "type": "string",
+            "multiValued": false,
+            "description": "A unique identifier for the resource as defined by the provisioning client",
+            "required": false,
+            "caseExact": true,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
+        },
+        {
             "name": "displayName",
             "type": "string",
             "multiValued": false,

@@ -67,6 +67,9 @@
   list of `Key`/`Values` entries.
 - SCIM ServiceProviderConfig and ResourceTypes responses now include URLs
   that respect the configured source-specific `url_prefix`.
+- SCIM User and Group resources now support the source-owned `externalId`, which
+  is stored separately and returned unchanged. SCIM User GET responses are rebuilt
+  from normalized principal data, and a PUT to a missing User or Group creates it.
 
 ### Configuration Changes
 
@@ -76,6 +79,8 @@
 
 ### Breaking Changes
 
+- SCIM POST and PUT requests no longer control the resource `id`; Moat generates
+  and returns the ID. Clients should use `externalId` for their own identifier.
 - SCIM payloads using the previous multi-valued `emails` field must provide a
   single `email` string or configure `scim.principal_email_jsonpath` for their
   payload shape. The default SCIM User schema now defines `email` instead of

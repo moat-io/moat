@@ -53,10 +53,11 @@ class PrincipalRepository(RepositoryBase):
     @staticmethod
     def get_all_active(session) -> Tuple[int, list[PrincipalDbo]]:
         query: Query = (
-            session.query(PrincipalDbo)
-            .filter(PrincipalDbo.active == True)
+            session.query(PrincipalDbo).filter(PrincipalDbo.active == True)
             # one query per batch rather than per principal; fq_name is unindexed
-            .options(selectinload(PrincipalDbo.attributes), selectinload(PrincipalDbo.groups))
+            .options(
+                selectinload(PrincipalDbo.attributes), selectinload(PrincipalDbo.groups)
+            )
         )
         return query.count(), query.all()
 

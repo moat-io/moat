@@ -1,5 +1,5 @@
 from database import BaseModel, StringArray
-from sqlalchemy import Column, Integer, String, JSON
+from sqlalchemy import Column, Integer, String, JSON, Text
 from sqlalchemy.orm import Mapped
 from .history_mixin import HistoryMixin
 from ..dbos import MetadataDboMixin, IngestionDboMixin
@@ -15,6 +15,10 @@ class PrincipalHistoryDbo(IngestionDboMixin, MetadataDboMixin, HistoryMixin, Bas
     last_name: Mapped[str] = Column(String(255))
     user_name: Mapped[str] = Column(String(255))
     email: Mapped[str] = Column(String(255))
+    trino_username: Mapped[str] = Column(String(255))
+    entra_object_id: Mapped[str] = Column(String(255))
+    redshift_username: Mapped[str] = Column(String(255))
+    external_id: Mapped[str] = Column(Text)
     source_type: Mapped[str] = Column(String(100))
     source_uid: Mapped[str] = Column(String(255))
     scim_payload: Mapped[dict] = Column(JSON)
@@ -31,6 +35,7 @@ class PrincipalGroupHistoryDbo(
     members: Mapped[list[str]] = Column(StringArray())
     source_type: Mapped[str] = Column(String(100))
     source_uid: Mapped[str] = Column(String(255))
+    external_id: Mapped[str] = Column(Text)
     scim_payload: Mapped[dict] = Column(JSON)
 
 

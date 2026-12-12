@@ -1,5 +1,16 @@
 from database import BaseModel, StringArray
-from sqlalchemy import Column, Integer, String, JSON, func, or_, cast, Text, any_, ForeignKey
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    JSON,
+    func,
+    or_,
+    cast,
+    Text,
+    any_,
+    ForeignKey,
+)
 from sqlalchemy.orm import Mapped, relationship
 from . import IngestionDboMixin, MetadataDboMixin
 
@@ -13,6 +24,10 @@ class PrincipalDbo(IngestionDboMixin, MetadataDboMixin, BaseModel):
     last_name: Mapped[str] = Column(String(255))
     user_name: Mapped[str] = Column(String(255))
     email: Mapped[str] = Column(String(255))
+    trino_username: Mapped[str] = Column(String(255))
+    entra_object_id: Mapped[str] = Column(String(255))
+    redshift_username: Mapped[str] = Column(String(255))
+    external_id: Mapped[str] = Column(Text)
     source_type: Mapped[str] = Column(String(100))
     source_uid: Mapped[str] = Column(String(255))
     scim_payload: Mapped[dict] = Column(JSON)
@@ -45,6 +60,7 @@ class PrincipalGroupDbo(IngestionDboMixin, MetadataDboMixin, BaseModel):
     fq_name: Mapped[str] = Column(String(512))
     source_type: Mapped[str] = Column(String(100))
     source_uid: Mapped[str] = Column(String(255))
+    external_id: Mapped[str] = Column(Text)
     scim_payload: Mapped[dict] = Column(JSON)
 
     members: Mapped[list["PrincipalGroupMemberDbo"]] = relationship(

@@ -22,6 +22,8 @@ def test_auth_failure(flask_test_client: FlaskClient):
 def test_create_group(flask_test_client: FlaskClient, database_empty: Database):
     scim_payload = {
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        "id": "client-defined-id",
+        "externalId": "source-group-id",
         "displayName": "APP_DEVELOPERS_GL",
         "members": [
             {
@@ -77,6 +79,7 @@ def test_create_group(flask_test_client: FlaskClient, database_empty: Database):
             ]
 
             assert principal_group.source_uid == "12345678-1234-5678-1234-567812345678"
+            assert principal_group.external_id == "source-group-id"
             assert principal_group.source_type == "scim"
             assert principal_group.scim_payload == scim_payload | {
                 "id": "12345678-1234-5678-1234-567812345678"
@@ -123,6 +126,7 @@ def test_get_groups(flask_test_client: FlaskClient):
             {
                 "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
                 "id": "12345678-1234-5678-1234-567812345678",
+                "externalId": "source-group-id",
                 "displayName": "APP_DEVELOPERS_GL",
                 "members": [
                     {
@@ -177,6 +181,7 @@ def test_get_group(flask_test_client: FlaskClient):
     assert response.json == {
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
         "id": "12345678-1234-5678-1234-567812345678",
+        "externalId": "source-group-id",
         "displayName": "APP_DEVELOPERS_GL",
         "members": [
             {
@@ -289,13 +294,9 @@ def test_update_group_not_found(flask_test_client: FlaskClient):
         headers={"Authorization": "Bearer scim-token"},
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 201
     assert response.headers["Content-Type"] == "application/scim+json"
-    assert response.json == {
-        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-        "detail": f"Group with ID c0835e00-1859-4927-8293-e2fd064fda0a not found",
-        "status": 404,
-    }
+    assert response.json["id"]
 
 
 def test_delete_group(flask_test_client: FlaskClient):

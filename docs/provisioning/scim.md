@@ -71,7 +71,8 @@ attributes to SCIM clients; payload extraction is configured separately as descr
 
 | Field                  | Type    | Purpose                                               |
 |------------------------|---------|-------------------------------------------------------|
-| `id`                   | string  | User ID in source system. Defaults to UUID if not set |
+| `id`                   | string  | User ID assigned by Moat                              |
+| `externalId`           | string  | Source system's identifier, returned without changes  |
 | `userName`             | string  | User's username                                       |
 | `name.givenName`       | string  | User's first name                                     |
 | `name.familyName`      | string  | User's last name                                      |
@@ -97,7 +98,8 @@ The Moatio User extension provides Moat-specific identity fields and a collectio
 
 | Field             | Type   | Purpose                                               |
 |-------------------|--------|-------------------------------------------------------|
-| `id`              | string | Group ID in source system. Defaults to UUID if not set |
+| `id`              | string | Group ID assigned by Moat                             |
+| `externalId`      | string | Source system's identifier, returned without changes  |
 | `displayName`     | string | The group name from the source                        |
 | `members`         | array  |                                                       |
 | `members.value`   | string | Member username (Should match `User.userName`)        |
