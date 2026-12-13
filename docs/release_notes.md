@@ -1,6 +1,6 @@
 # Release Notes
 
-## 0.31.0
+## 0.32.0
 
 ### Features
 
@@ -12,7 +12,7 @@
 - **`policy-snapshots` CLI**: `list`, `diff A B [--details]`, `rollback ID`, `promote`
   and `gc`. Rollback writes only the rows that differ and pins the snapshot, so later
   evaluations are stored but not applied until `promote`. Role mappings are refreshed
-  after both.
+  after a rollback and after a promote.
 - **Admin → ETag Comparison** (`/etags/`): pick any two retained snapshots, by bundle
   ETag and date, to see the added, removed and unchanged grant counts and page through
   the added or removed grants. Defaults to what the latest evaluation changed, and the
@@ -38,9 +38,9 @@
 
 ### Performance
 
-- An evaluation of the 8M-grant performance dataset now merges in 4-8 minutes on a
-  default-configured Postgres 16 in a 4 GB VM; before, a second 1M-grant evaluation did
-  not finish in 20 minutes. Unchanged grants are never rewritten, staged rows are
+- Merging an evaluation is much faster. On a default-configured Postgres 16 in a 4 GB
+  VM, the 8M-grant performance dataset now merges in 4-8 minutes; before this release,
+  re-evaluating even a 1M-grant dataset did not finish within 20 minutes. Unchanged grants are never rewritten, staged rows are
   loaded in index order, and every temp table is indexed. See
   [Policy Evaluator](policy_evaluator.md#performance).
 - Per-request OPA client logging (request payloads and responses) moved from `INFO` to
@@ -52,14 +52,17 @@
   overlapping a workflow evaluation could insert duplicate rows. Evaluations, rollbacks
   and gc now lock their platform's row in `policy_evaluator_state`, and grants have a
   unique key.
-- **UI**: refreshing or bookmarking Policies or Bundles returned an unstyled fragment;
-  Policies search did nothing; the policy viewer was editable and sent the whole policy
-  in a response header (a 502 risk for large policies); Bundles column sorting returned
-  404; the density toggle only resized table headers; column counts and empty-state
-  widths were off on Bundles, Policies, ACLs and Resources; "Clear filters" and the
-  search clear button each fired two racing requests; the code editor ignored the theme
-  toggle; the success toast never reappeared once dismissed; and workflow runs could not
-  be expanded from the keyboard.
+- **Policies view**: refreshing or bookmarking it returned an unstyled page fragment
+  (Bundles too); search did nothing; and the policy viewer was editable and sent the
+  whole policy in a response header, which could fail with a 502 for large policies.
+- **Bundles view**: column sorting returned 404.
+- **Tables**: the density toggle only resized the headers; column counts and empty-state
+  widths were wrong on Bundles, Policies, ACLs and Resources; and "Clear filters" and
+  the search clear button each sent two requests that could return out of order,
+  leaving stale results on screen.
+- **Other UI**: the policy code editor ignored the light/dark toggle, the success toast
+  never reappeared once dismissed, and workflow runs could not be expanded from the
+  keyboard.
 - **UI accessibility**: footer contrast in dark mode, labels for the theme toggle and
   sort controls, `aria-sort` on sorted columns, a working breadcrumb Home link, and
   "Loading…" in the detail drawer instead of the previous row's content.
@@ -71,17 +74,18 @@
 
 - `policy_evaluator.snapshot_retention` (default `20`): snapshots kept by
   `policy-snapshots gc`, besides the active one.
-- `policy_evaluator.postgres_enable_nestloop` (default `true`): Postgres only; `false`
-  disables nested-loop joins for the merge, rollback and promote transactions. Leave it
-  on unless an instance picks nested loops for the merge; it makes gc much slower.
+- `policy_evaluator.postgres_enable_nestloop` (default `true`): Postgres only. `false`
+  disables nested-loop joins in the merge, rollback and promote transactions; `gc` is
+  never affected. Benchmarks found no gain from turning it off, so only do so if a
+  Postgres instance picks slow nested-loop plans for the merge.
 
 ### Dependencies
 
 - Added `pyroaring==1.0.3` for the snapshot bitmaps.
 - Removed the `moment` npm package; timestamps are formatted with the browser's `Intl`
   APIs in one format (`YYYY-MM-DD HH:mm:ss +HH:MM`), ACLs included.
-- The UI no longer loads Inter from Google Fonts, so it works without internet access.
-  It falls back to the system font unless Inter is installed locally.
+- The UI no longer loads the Inter font from Google Fonts, so it works without internet
+  access. It uses the system font unless Inter is installed locally.
 
 ### Breaking Changes
 
@@ -96,10 +100,12 @@
 - `policy_evaluator_results.id` is no longer generated: it is the grant's id in
   `policy_evaluator_grants`.
 - **Bundles view**: the first column is now labelled **Updated** (it always showed the
-  last-updated date) and sorts in both directions; the default order is still newest
-  first and now appears as `sort_ascending=false` in the URL.
-- **UI templates removed**: unused `principals-table-tags-modal.html`,
-  `policy-detail.html`, `table-detail-modal.html`, `scripts.html` and `js/constants.js`.
+  last-updated date) and sorts in both directions. Newest first is still the default,
+  now written as `sort_ascending=false` in the URL; bookmarks saved before this release
+  carry `sort_ascending=true` and will list the oldest bundles first.
+- **Unused UI files removed**: `principals-table-tags-modal.html`, `policy-detail.html`,
+  `table-detail-modal.html`, `scripts.html` and `js/constants.js`. This only matters if
+  you override or extend Moat's templates.
 
 ### Upgrade Notes
 
