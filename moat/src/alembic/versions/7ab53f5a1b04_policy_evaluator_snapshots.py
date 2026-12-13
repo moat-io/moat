@@ -1,7 +1,7 @@
 """policy evaluator grants store, snapshots and state; results hold only current grants
 
 Revision ID: 7ab53f5a1b04
-Revises: 2d8939312db0
+Revises: d43115c62dfa
 Create Date: 2026-12-11 10:00:00.000000+00:00
 
 """
@@ -18,7 +18,7 @@ import database.src.datetime_utc
 
 # revision identifiers, used by Alembic.
 revision: str = '7ab53f5a1b04'
-down_revision: Union[str, Sequence[str], None] = '2d8939312db0'
+down_revision: Union[str, Sequence[str], None] = 'd43115c62dfa'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
