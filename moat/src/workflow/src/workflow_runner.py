@@ -102,10 +102,7 @@ class WorkflowRunner:
             if not isinstance(workflow, dict):
                 raise ValueError(f"Workflow {name!r}: definition must be a mapping")
             trigger = workflow.get("trigger")
-            if (
-                not isinstance(trigger, dict)
-                or trigger.get("type") not in TRIGGER_TYPES
-            ):
+            if not isinstance(trigger, dict) or trigger.get("type") not in TRIGGER_TYPES:
                 raise ValueError(
                     f"Workflow {name!r}: trigger type must be one of {TRIGGER_TYPES}"
                 )
@@ -149,9 +146,7 @@ class WorkflowRunner:
                     raise ValueError(
                         f"Workflow {name!r}: unknown action {step.get('action')!r}, expected one of {list(self.actions)}"
                     )
-                if step.get("args") is not None and not isinstance(
-                    step.get("args"), dict
-                ):
+                if step.get("args") is not None and not isinstance(step.get("args"), dict):
                     raise ValueError(
                         f"Workflow {name!r}: step {step['action']!r} args must be a mapping"
                     )
@@ -213,9 +208,7 @@ class WorkflowRunner:
                 session=session, execution_id=execution_id, **values
             )
 
-    def _create_step(
-        self, execution_id: int, step_index: int, action: str, **values
-    ) -> int:
+    def _create_step(self, execution_id: int, step_index: int, action: str, **values) -> int:
         with self.database.Session.begin() as session:
             step = WorkflowExecutionRepository.create_step_execution(
                 session=session,
@@ -371,7 +364,9 @@ class WorkflowRunner:
                 started_at=datetime.now(timezone.utc),
             )
             try:
-                logger.info(f"Workflow {name}: running step {index} ({step['action']})")
+                logger.info(
+                    f"Workflow {name}: running step {index} ({step['action']})"
+                )
                 returned = self.actions[step["action"]](**(step.get("args") or {}))
                 # anything other than a StepResult (e.g. an ingestion's return value) carries nothing to record
                 outcome = returned if isinstance(returned, StepResult) else None
@@ -456,9 +451,7 @@ class WorkflowRunner:
                 session=session, cutoff=cutoff
             )
         logger.info(f"Deleted {deleted_count} workflow runs older than {hours} hours")
-        return StepResult(
-            result=f"deleted {deleted_count} runs older than {hours} hours"
-        )
+        return StepResult(result=f"deleted {deleted_count} runs older than {hours} hours")
 
     def _enqueue_downstream(self, name: str, execution_id: int) -> None:
         """Queue workflows triggered by this one succeeding, so a run in any process (e.g. a kubernetes Job) hands on to celery."""

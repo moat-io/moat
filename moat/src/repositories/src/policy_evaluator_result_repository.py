@@ -235,14 +235,7 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
                 insert(results)
                 .execution_options(preserve_rowcount=True)
                 .from_select(
-                    [
-                        "principal_fq_name",
-                        "resource_fq_name",
-                        "platform",
-                        "action",
-                        "active",
-                        *bundle,
-                    ],
+                    ["principal_fq_name", "resource_fq_name", "platform", "action", "active", *bundle],
                     select(
                         staged.c.principal_fq_name,
                         staged.c.resource_fq_name,
@@ -257,8 +250,6 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
             return counts
         finally:
             if is_mysql:
-                connection.execute(
-                    text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}")
-                )
+                connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
             else:
                 staged.drop(connection, checkfirst=True)

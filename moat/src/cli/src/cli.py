@@ -7,9 +7,9 @@ from events import EventLogger
 from ingestor import IngestionController
 from models import ObjectTypeEnum
 from policy_evaluator import PolicyEvaluator
-from role_mapper import RoleMapper
 from workflow import WorkflowRunner, render_cronjobs
 from workflow.src.workflow_config import WorkflowConfig
+from role_mapper import RoleMapper
 
 
 @click.group()
@@ -93,18 +93,10 @@ def sync_access(platform: str, dry_run: bool | None):
 
 
 @cli.command()
-@click.option(
-    "--image",
-    required=True,
-    help="Moat image the CronJobs run, e.g. ghcr.io/moat-io/moat:0.21.0",
-)
+@click.option("--image", required=True, help="Moat image the CronJobs run, e.g. ghcr.io/moat-io/moat:0.21.0")
 @click.option("--namespace", default="moat")
-@click.option(
-    "--config-map", default="moat-api-config", help="ConfigMap holding config.yaml"
-)
-@click.option(
-    "--secret", default="env-secret", help="Secret loaded as environment variables"
-)
+@click.option("--config-map", default="moat-api-config", help="ConfigMap holding config.yaml")
+@click.option("--secret", default="env-secret", help="Secret loaded as environment variables")
 @click.option(
     "--enqueue",
     is_flag=True,

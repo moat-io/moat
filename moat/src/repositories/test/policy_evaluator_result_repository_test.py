@@ -167,11 +167,7 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             grants=[("user.alice", "cat.sch.t1"), ("user.alice", "cat.sch.t2")],
             opa_bundle=bundle_1,
         )
-        assert (counts_1.inserted, counts_1.reactivated, counts_1.deactivated) == (
-            2,
-            0,
-            0,
-        )
+        assert (counts_1.inserted, counts_1.reactivated, counts_1.deactivated) == (2, 0, 0)
 
         old_ts = datetime.now(timezone.utc) - timedelta(days=2)
         for row in (
@@ -190,11 +186,7 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             grants=[("user.alice", "cat.sch.t1")],
             opa_bundle=bundle_2,
         )
-        assert (counts_2.inserted, counts_2.reactivated, counts_2.deactivated) == (
-            0,
-            0,
-            1,
-        )
+        assert (counts_2.inserted, counts_2.reactivated, counts_2.deactivated) == (0, 0, 1)
         t2_row = (
             session.query(PolicyEvaluatorResultDbo)
             .filter_by(platform=platform, resource_fq_name="cat.sch.t2")
@@ -218,11 +210,7 @@ def test_merge_results_inserts_deactivates_and_reactivates(
             ],
             opa_bundle=bundle_3,
         )
-        assert (counts_3.inserted, counts_3.reactivated, counts_3.deactivated) == (
-            1,
-            1,
-            0,
-        )
+        assert (counts_3.inserted, counts_3.reactivated, counts_3.deactivated) == (1, 1, 0)
         t2_row = (
             session.query(PolicyEvaluatorResultDbo)
             .filter_by(platform=platform, resource_fq_name="cat.sch.t2")
