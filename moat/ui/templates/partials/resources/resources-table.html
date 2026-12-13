@@ -1,16 +1,16 @@
 {% include "partials/common/app-state-table-vars.html" %}
-{% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
 {% from "partials/common/table-footer-macro.html" import table_footer_macro %}
 {% from "partials/common/table-skeleton.html" import table_skeleton %}
+{% from "partials/common/sortable-th.html" import sortable_th %}
 
 <div class="flex flex-col moat-busy" id="resources-table-body-wrapper">
-    <div class="overflow-auto max-h-[calc(100vh-20rem)] min-h-[12rem]">
+    <div class="overflow-auto max-h-[calc(100vh-23rem)] min-h-[12rem]">
         <div class="inline-block min-w-full align-middle">
             <div class="shadow-sm">
                 <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-600">
                     <thead class="sticky top-0 z-10 bg-gray-100 shadow-xs dark:bg-gray-700">
                     <tr>
-                        {% if compact == False %}
+                        {% if not compact %}
                         <th scope="col"
                             class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400"
                         >
@@ -23,43 +23,24 @@
                             class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">
                             Object Type
                         </th>
-                        <th scope="col"
-                            class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400"
-                        >
-                            <div class="flex items-center">
-                                Object Name
-                                {# clicking the sort control on the active column flips the direction #}
-                                {% set next_ascending = 'false' if (query_state.sort_key == 'fq_name' and query_state.sort_ascending) else 'true' %}
-                                <a href="#"
-                                    hx-get="/resources/table"
-                                    hx-target="#resources-table"
-                                   hx-indicator="#resources-table-body-wrapper, #page-progress"
-                                    hx-include="#app-state-search-term, #app-state-page-size, #app-state-scope, #resources-filter-form"
-                                    hx-vals='{"sort_key": "fq_name", "sort_ascending": "{{ next_ascending }}"}'
-                                >
-                                    <svg class="w-3 h-3 ms-1.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
-                                         fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M8.574 11.024h6.852a2.075 2.075 0 0 0 1.847-1.086 1.9 1.9 0 0 0-.11-1.986L13.736 2.9a2.122 2.122 0 0 0-3.472 0L6.837 7.952a1.9 1.9 0 0 0-.11 1.986 2.074 2.074 0 0 0 1.847 1.086Zm6.852 1.952H8.574a2.072 2.072 0 0 0-1.847 1.087 1.9 1.9 0 0 0 .11 1.985l3.426 5.05a2.123 2.123 0 0 0 3.472 0l3.427-5.05a1.9 1.9 0 0 0 .11-1.985 2.074 2.074 0 0 0-1.846-1.087Z"/>
-                                    </svg>
-                                </a>
-                            </div>
-                        </th>
+                        {{ sortable_th('resources', 'Object Name', 'fq_name', query_state, '#app-state-search-term, #app-state-page-size, #app-state-scope, #resources-filter-form') }}
                         <th scope="col"
                             class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">
                             <div class="flex items-center">
                                 Platform
                             </div>
                         </th>
+                        {% if query_state.scope == "tables" %}
                         <th scope="col"
-                            class="moat-cell text-xs font-medium text-center text-gray-500 uppercase dark:text-gray-400">
+                            class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">
                             Attributes
                         </th>
+                        {% endif %}
                     </tr>
                     </thead>
-                    <tbody id="attributes-tables-body"
-                           class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+                    <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
                     {% if initial_load %}
-                        {{ table_skeleton(5) }}
+                        {{ table_skeleton(3 + (0 if compact else 1) + (1 if query_state.scope == "tables" else 0)) }}
                     {% else %}
                         {% include 'partials/resources/resources-table-tr.html' %}
                     {% endif %}
@@ -75,5 +56,3 @@
 {% with filter_prefix = "resources", download_url = url_for('resources.download_csv') %}
     {% include "partials/common/filter-state-oob.html" %}
 {% endwith %}
-
-{# Detail Modal #}

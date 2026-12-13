@@ -2,19 +2,18 @@
 {% from "partials/common/table-empty-state.html" import table_empty_state %}
 {% for policy in policies %}
     <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
-        <td class="w-4 p-4">
+        <td class="w-4 moat-cell">
         </td>
-        <td class="p-4 text-sm font-normal text-gray-500 whitespace-normal dark:text-gray-400">
-            <div class="text-base font-semibold text-gray-900 dark:text-white">{{ policy.policy_name }}</div>
-<!--            <div class="text-sm font-normal text-gray-500 dark:text-gray-400">{{ policy.file_path }}</div>-->
+        <td class="moat-cell text-sm font-normal text-gray-500 whitespace-normal dark:text-gray-400">
+            <div class="moat-cell-title text-base font-semibold text-gray-900 dark:text-white">{{ policy.policy_name }}</div>
         </td>
-        <td class="p-4 text-sm font-normal text-gray-500 dark:text-gray-400">
+        <td class="moat-cell text-sm font-normal text-gray-500 dark:text-gray-400">
             {{ policy.file_path }}
         </td>
-        <td class="p-4 text-sm font-normal text-gray-500 dark:text-gray-400">
+        <td class="moat-cell text-sm font-normal text-gray-500 dark:text-gray-400">
             {{ policy.policy_dsl | length | filesizeformat }}
         </td>
-        <td class="p-4 space-x-2 whitespace-nowrap">
+        <td class="moat-cell space-x-2 whitespace-nowrap">
             <button
                     {{ drawer_trigger('policy-detail-drawer', '/policies/' ~ policy.id ~ '/detail-modal') }}
                     type="button"
@@ -32,5 +31,5 @@
         </td>
     </tr>
 {% else %}
-{{ table_empty_state(6, 'policies', None, None) }}
+{{ table_empty_state(5, 'policies', 'policies', query_state, 'No .rego files were found in the configured policy directories.') }}
 {% endfor %}

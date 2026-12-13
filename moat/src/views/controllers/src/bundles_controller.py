@@ -1,7 +1,7 @@
 import os
 from datetime import datetime
 
-from sqlalchemy import desc, or_
+from sqlalchemy import asc, desc, or_
 
 from models import OpaBundleDbo
 from repositories import BundleRepository
@@ -23,6 +23,7 @@ class BundlesController:
         page_number: int,
         page_size: int,
         search_term: str,
+        sort_ascending: bool = False,
     ) -> tuple[int, list[dict]]:
         query = session.query(OpaBundleDbo)
         if search_term:
@@ -40,7 +41,10 @@ class BundlesController:
             sort_col_name, "record_updated_date"
         )
         sort_column = getattr(OpaBundleDbo, sort_attr)
-        query = query.order_by(desc(sort_column), desc(OpaBundleDbo.opa_bundle_id))
+        direction = asc if sort_ascending else desc
+        query = query.order_by(
+            direction(sort_column), direction(OpaBundleDbo.opa_bundle_id)
+        )
 
         total_count = query.count()
         bundles = query.offset(page_number * page_size).limit(page_size).all()

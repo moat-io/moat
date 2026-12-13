@@ -14,8 +14,6 @@ if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localS
 
 const themeToggleBtn = document.getElementById('theme-toggle');
 
-let event = new Event('dark-mode');
-
 themeToggleBtn.addEventListener('click', function() {
 
     // toggle icons
@@ -44,7 +42,7 @@ themeToggleBtn.addEventListener('click', function() {
         }
     }
 
-    document.dispatchEvent(event);
+    document.dispatchEvent(new Event('dark-mode'));
 });
 
 function isDarkMode(){

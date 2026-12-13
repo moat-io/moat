@@ -3,7 +3,7 @@
 {% set includes = "#app-state-sort-key, #app-state-sort-ascending, #app-state-search-term, #app-state-page-size, #app-state-scope" ~ filter_include %}
 {# the page-size select supplies page_size itself, so the hidden input is left out to avoid sending it twice #}
 {% set page_size_includes = "#app-state-sort-key, #app-state-sort-ascending, #app-state-search-term, #app-state-scope" ~ filter_include %}
-<div class="sticky bottom-0 right-0 items-center w-full p-4 bg-white border-t border-gray-200 sm:flex sm:justify-between dark:bg-gray-800 dark:border-gray-700">
+<div class="fixed bottom-10 left-0 right-0 z-20 items-center p-4 bg-white lg:left-64 border-t border-gray-200 sm:flex sm:justify-between dark:bg-gray-800 dark:border-gray-700">
 
     <div class="flex items-center gap-4 mb-4 sm:mb-0">
         <span class="text-sm font-normal text-gray-500 dark:text-gray-400">

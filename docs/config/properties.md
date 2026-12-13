@@ -383,6 +383,27 @@ The OPA API path for the batch endpoint used by the policy evaluator's
 
 The platform whose resources are evaluated by the policy evaluator.
 
+## `policy_evaluator.postgres_enable_nestloop`
+* Type: `boolean`
+* Default: `true`
+* Example: `"false"`
+
+PostgreSQL only; MySQL ignores it. `false` runs `SET LOCAL enable_nestloop = off`
+in the transactions that merge an evaluation's results and that roll back or
+promote a snapshot, so the planner uses hash or merge joins there. The setting
+ends with each transaction and never applies to `policy-snapshots gc`, where
+nested loops are the fast plan. Benchmarks on the performance dataset found no
+gain from turning it off (see [Policy Evaluator](../policy_evaluator.md#performance));
+use it when a Postgres instance picks nested loops for the merge.
+
+## `policy_evaluator.snapshot_retention`
+* Type: `integer`
+* Default: `20`
+* Example: `20`
+
+How many of the latest evaluation snapshots `policy-snapshots gc` keeps for
+history, diffs and rollback. The active snapshot is always kept as well.
+
 ## `policy_evaluator.special_users`
 * Type: `string`
 * Default: `""`

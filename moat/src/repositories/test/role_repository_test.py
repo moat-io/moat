@@ -1,6 +1,7 @@
 from database import Database
 from models import PolicyEvaluatorResultDbo, RoleDbo
 from repositories import RoleRepository
+from test.policy_evaluator_grants import add_current_grants
 
 
 def test_reconcile_assigns_roles_within_limits_and_updates_deltas(
@@ -8,36 +9,32 @@ def test_reconcile_assigns_roles_within_limits_and_updates_deltas(
 ) -> None:
     with database_empty.Session.begin() as session:
         acl_rows = [
-            PolicyEvaluatorResultDbo(
+            dict(
                 principal_fq_name=f"role-repository-test/user-{user}",
                 resource_fq_name=f"catalog.schema.role-repository-test-{resource}",
                 platform="role-repository-test-platform",
                 action="role-repository-test-action",
-                active=True,
             )
             for user in range(3)
             for resource in range(4)
         ]
         acl_rows.extend(
             [
-                PolicyEvaluatorResultDbo(
+                dict(
                     principal_fq_name="role-repository-test/user-0",
                     resource_fq_name="catalog.schema.role-repository-test-0",
                     platform="role-repository-other-platform",
                     action="role-repository-test-action",
-                    active=True,
                 ),
-                PolicyEvaluatorResultDbo(
+                dict(
                     principal_fq_name="role-repository-test/user-0",
                     resource_fq_name="catalog.schema.role-repository-test-0",
                     platform="role-repository-test-platform",
                     action="role-repository-other-action",
-                    active=True,
                 ),
             ]
         )
-        session.add_all(acl_rows)
-        session.flush()
+        acl_rows = add_current_grants(session, acl_rows)
         acl_ids = [row.id for row in acl_rows]
 
         RoleRepository.reconcile(
@@ -77,7 +74,8 @@ def test_reconcile_assigns_roles_within_limits_and_updates_deltas(
             .all()
         } == initial_assignments
 
-        acl_rows[0].active = False
+        # a revoked grant's row is deleted
+        session.delete(acl_rows[0])
         session.flush()
         RoleRepository.reconcile(
             session=session, max_users_per_role=2, max_resources_per_role=2

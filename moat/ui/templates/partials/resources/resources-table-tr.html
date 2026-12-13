@@ -1,8 +1,10 @@
 {% from "partials/common/table-empty-state.html" import table_empty_state %}
+{% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
+{% from "partials/common/badge.html" import badge %}
 {% for table in tables %}
 <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
-    {% if compact == False %}
-    <td class="w-4 p-4">
+    {% if not compact %}
+    <td class="w-4 moat-cell">
         {% if table.accessible == True %}
         <svg class="w-6 h-6 bg-green-100 text-green-800 rounded-full dark:bg-green-900 dark:text-green-300" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
             <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.5 11.5 11 14l4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
@@ -18,26 +20,22 @@
         {% endif %}
     </td>
     {% endif %}
-    <td class="p-4 whitespace-nowrap">
-        {% if table.object_type == 'table' %}
-        <span class="bg-green-100 text-green-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-green-900 dark:text-green-300">{{ table.object_type | capitalize }}</span>
-        {% else %}
-        <span class="bg-purple-100 text-purple-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-purple-900 dark:text-purple-300">{{ table.object_type | capitalize }}</span>
-        {% endif %}
+    <td class="moat-cell whitespace-nowrap">
+        {{ badge(table.object_type | capitalize, 'green' if table.object_type == 'table' else 'purple') }}
     </td>
-    <td class="p-4 text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
-        <div class="text-base font-semibold text-gray-900 dark:text-white">{{ table.fq_name.split('.')[-1] }}</div>
-       <div class="text-sm font-normal text-gray-500 dark:text-gray-400">{{ table.fq_name }}</div>
+    <td class="moat-cell text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
+        <div class="moat-cell-title text-base font-semibold text-gray-900 dark:text-white">{{ table.fq_name.split('.')[-1] }}</div>
+        <div class="text-sm font-normal text-gray-500 dark:text-gray-400">{{ table.fq_name }}</div>
     </td>
-    <td class="max-w-sm p-4 overflow-hidden text-base font-normal text-gray-500 truncate xl:max-w-xs dark:text-gray-400">
+    <td class="max-w-sm moat-cell overflow-hidden text-base font-normal text-gray-500 truncate xl:max-w-xs dark:text-gray-400">
         {{ table.platform | capitalize }}
     </td>
     {% if query_state.scope == "tables" %}
-    <td class="p-4 mx-auto text-sm font-normal text-gray-500 dark:text-gray-400">
+    <td class="moat-cell text-sm font-normal text-gray-500 dark:text-gray-400">
         {{ attribute_pill_list(table.attributes, 'resources') }}
     </td>
     {% endif %}
 </tr>
 {% else %}
-{{ table_empty_state(5, 'resources', 'resources', query_state) }}
+{{ table_empty_state(3 + (0 if compact else 1) + (1 if query_state.scope == "tables" else 0), 'resources', 'resources', query_state) }}
 {% endfor %}

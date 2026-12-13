@@ -141,16 +141,25 @@ class WorkflowExecutionRepository(RepositoryBase):
 
     @staticmethod
     def get_executions_paginated(
-        session, page_number: int, page_size: int, search_term: str = ""
+        session,
+        page_number: int,
+        page_size: int,
+        search_term: str = "",
+        statuses: list[str] | None = None,
     ) -> tuple[int, list[WorkflowExecutionDbo]]:
         query = select(WorkflowExecutionDbo)
+        if statuses:
+            query = query.where(WorkflowExecutionDbo.status.in_(statuses))
         for term in search_term.split():
+            # "#123" (or "123") also finds run 123, which is how runs link to the run that queued them
+            run_id: str = term.removeprefix("#")
             wildcard: str = f"%{term}%"
             query = query.where(
                 or_(
                     WorkflowExecutionDbo.workflow_name.ilike(wildcard),
                     WorkflowExecutionDbo.status.ilike(wildcard),
                     WorkflowExecutionDbo.trigger_type.ilike(wildcard),
+                    *([WorkflowExecutionDbo.id == int(run_id)] if run_id.isdigit() else []),
                 )
             )
         total_count: int = (

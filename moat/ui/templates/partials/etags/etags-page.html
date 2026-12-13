@@ -1,0 +1,66 @@
+{% macro snapshot_options(selected_id) %}
+{% for row in snapshots %}
+{% set snapshot = row.snapshot %}
+<option value="{{ snapshot.id }}" {{ 'selected' if snapshot.id == selected_id }}>
+    #{{ snapshot.id }} · {{ snapshot.bundle_e_tag or 'no ETag' }} · {{ snapshot.record_created_date.strftime("%Y-%m-%d %H:%M") if snapshot.record_created_date else "" }} · {{ "{:,}".format(snapshot.cardinality) }} grants{{ " · active" if row.active }}{{ " · latest" if row.latest }}
+</option>
+{% endfor %}
+{% endmacro %}
+<div class="p-4 bg-white block border-b border-gray-200 lg:mt-1.5 dark:bg-gray-800 dark:border-gray-700">
+    <div class="mb-4">
+        {% include "partials/common/breadcrumbs.html" %}
+        <h1 class="text-xl font-semibold text-gray-900 sm:text-2xl dark:text-white">ETag Comparison</h1>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Net change in grants between two policy evaluations. Each evaluation stores a snapshot of the
+            grants its bundle allowed; the latest {{ snapshots | length }} retained are listed.
+        </p>
+    </div>
+    {% if scopes | length > 1 %}
+    <div class="flex flex-wrap gap-2 mb-4">
+        {% for scope in scopes %}
+        <button type="button"
+                hx-get="{{ url_for('etags.index', platform=scope.platform, action=scope.action) }}"
+                hx-target="#main"
+                hx-push-url="true"
+                class="px-3 py-1.5 text-sm font-medium rounded-lg border {{ 'bg-primary-700 text-white border-primary-700' if (scope.platform, scope.action) == (query.platform, query.action) else 'text-gray-900 border-gray-300 hover:bg-gray-100 dark:text-white dark:border-gray-600 dark:hover:bg-gray-700' }}">
+            {{ scope.platform }} · {{ scope.action }}
+        </button>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if snapshots %}
+    <form id="etags-form"
+          hx-get="{{ url_for('etags.compare') }}"
+          hx-trigger="change"
+          hx-target="#etags-compare"
+          hx-indicator="#page-progress"
+          class="grid gap-4 sm:grid-cols-2">
+        <input type="hidden" name="platform" value="{{ query.platform }}">
+        <input type="hidden" name="action" value="{{ query.action }}">
+        <label class="block">
+            <span class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">From</span>
+            <select name="from_id"
+                    class="w-full p-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                {{ snapshot_options(query.from_id) }}
+            </select>
+        </label>
+        <label class="block">
+            <span class="block mb-1 text-sm font-medium text-gray-900 dark:text-white">To</span>
+            <select name="to_id"
+                    class="w-full p-2 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                {{ snapshot_options(query.to_id) }}
+            </select>
+        </label>
+    </form>
+    {% endif %}
+</div>
+<div id="etags-compare">
+    {% if snapshots %}
+    {% include "partials/etags/etags-compare.html" %}
+    {% else %}
+    <p class="p-4 text-sm text-gray-500 dark:text-gray-400">
+        No snapshots yet. One is stored each time the policy evaluator runs.
+    </p>
+    {% endif %}
+</div>
+<title>ETag Comparison · Moat</title>

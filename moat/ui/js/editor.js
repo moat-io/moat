@@ -1,4 +1,4 @@
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { highlightSelectionMatches } from '@codemirror/search';
 import { indentWithTab, history, defaultKeymap, historyKeymap } from '@codemirror/commands';
 import { foldGutter, indentOnInput, indentUnit, bracketMatching, foldKeymap, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
@@ -13,6 +13,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { javascript } from "@codemirror/lang-javascript";
 
 let codemirrorEditor;
+const themeCompartment = new Compartment();
 
 
 // to set the height of the editor and scroll, go to the bottom of this page:
@@ -57,13 +58,9 @@ document.body.addEventListener("load_codemirror", function(evt){
         javascript(),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         EditorState.readOnly.of(readonly),
-        EditorView.updateListener.of(editorUpdateListener)
+        EditorView.updateListener.of(editorUpdateListener),
+        themeCompartment.of(isDarkMode() ? oneDark : []),
     ];
-
-    // enables dark mode
-    if (isDarkMode()) {
-        extensions.push(oneDark);
-    }
 
     let contentElement = document.getElementById("dsl_content");
 
@@ -78,8 +75,11 @@ document.body.addEventListener("load_codemirror", function(evt){
       state: startState,
       parent: editorElement
     });
+});
 
-
-
-    console.log("Codemirror loaded with config: readonly=", evt.detail.readonly);
+// follow the navbar theme toggle while the editor is open
+document.addEventListener('dark-mode', function() {
+    if (codemirrorEditor) {
+        codemirrorEditor.dispatch({effects: themeCompartment.reconfigure(isDarkMode() ? oneDark : [])});
+    }
 });

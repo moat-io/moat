@@ -1,5 +1,6 @@
 {% from "partials/common/macro-attribute-pill.html" import attribute_pill %}
 {% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
+{% from "partials/common/badge.html" import badge %}
 
 <div class="space-y-6">
     <div>
@@ -21,9 +22,9 @@
                 <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Status</dt>
                 <dd class="mt-0.5">
                     {% if principal.active %}
-                    <span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded-sm dark:bg-green-900 dark:text-green-300">Active</span>
+                    {{ badge('Active', 'green') }}
                     {% else %}
-                    <span class="bg-red-100 text-red-800 text-xs font-medium px-2.5 py-0.5 rounded-sm dark:bg-red-900 dark:text-red-300">Inactive</span>
+                    {{ badge('Inactive', 'red') }}
                     {% endif %}
                 </dd>
             </div>
@@ -67,8 +68,7 @@
                             </th>
                         </tr>
                         </thead>
-                        <tbody id="history-tables-body"
-                               class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+                        <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
                         {% for item in history %}
                             <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
                                 <td class="p-4 text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
@@ -81,11 +81,11 @@
                                 </td>
                                 <td class="p-4 whitespace-nowrap">
                                     {% if item.history_change_operation == "I" %}
-                                        <span class="bg-green-100 text-green-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-green-900 dark:text-green-300">Added</span>
+                                        {{ badge('Added', 'green') }}
                                     {% elif item.history_change_operation == "U" %}
-                                        <span class="bg-yellow-100 text-yellow-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-yellow-900 dark:text-yellow-300">Updated</span>
+                                        {{ badge('Updated', 'yellow') }}
                                     {% elif item.history_change_operation == "D" %}
-                                        <span class="bg-red-100 text-red-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-red-900 dark:text-red-300">Removed</span>
+                                        {{ badge('Removed', 'red') }}
                                     {% endif %}
                                 </td>
                                 <td class="p-4 text-sm font-normal text-gray-500 dark:text-gray-400">

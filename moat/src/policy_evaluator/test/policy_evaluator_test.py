@@ -6,7 +6,7 @@ import pytest
 import requests
 import responses
 from database import Database
-from models import OpaBundleDbo, PolicyEvaluatorResultDbo, ResourceDbo
+from models import OpaBundleDbo, PolicyEvaluatorGrantDbo, PolicyEvaluatorResultDbo, ResourceDbo
 from repositories import PrincipalRepository, ResourceRepository
 from services.bundle import BundleService
 from opa.bundle_generator.src.bundle_generator_config import BundleGeneratorConfig
@@ -48,18 +48,14 @@ def _seed_facts(database: Database):
 
 def _active_results(database: Database) -> list[PolicyEvaluatorResultDbo]:
     with database.Session.begin() as session:
-        rows = (
-            session.query(PolicyEvaluatorResultDbo)
-            .filter(PolicyEvaluatorResultDbo.active == True)
-            .all()
-        )
+        rows = session.query(PolicyEvaluatorResultDbo).all()
         session.expunge_all()
         return rows
 
 
-def _all_results(database: Database) -> list[PolicyEvaluatorResultDbo]:
+def _all_grants(database: Database) -> list[PolicyEvaluatorGrantDbo]:
     with database.Session.begin() as session:
-        rows = session.query(PolicyEvaluatorResultDbo).all()
+        rows = session.query(PolicyEvaluatorGrantDbo).all()
         session.expunge_all()
         return rows
 
@@ -76,7 +72,7 @@ def _generate_bundle(database: Database, tmp_path) -> OpaBundleDbo:
 # the fake OPA answers by position, which only lines up with the tables when nothing is grouped
 @mock.patch.object(PolicyEvaluatorConfig, "group_profiles", False)
 @mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
-def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
+def test_evaluate_merges_and_deletes_revoked_grants(database: Database, tmp_path) -> None:
     opa_bundle = _generate_bundle(database, tmp_path)
     principal_fq_names, tables = _seed_facts(database)
     assert len(principal_fq_names) > 0
@@ -131,15 +127,12 @@ def test_evaluate_merges_and_soft_deletes(database: Database, tmp_path) -> None:
     }
     assert active_keys_second == expected_second
 
-    # the revoked grants are soft-deleted rather than removed, so the total row
-    # count is unchanged from the first run
-    all_rows = _all_results(database)
-    assert len(all_rows) == len(expected_first)
-
-    soft_deleted = [r for r in all_rows if not r.active]
-    assert len(soft_deleted) == len(expected_first) - len(expected_second)
-    # the soft-deleted rows are the tables that are no longer allowed
-    assert {r.resource_fq_name for r in soft_deleted} == set(tables[1:3])
+    # revoked grants leave the results but stay in the grants store for history
+    all_grants = _all_grants(database)
+    assert len(all_grants) == len(expected_first)
+    current_ids = {r.id for r in active_after_second}
+    revoked = [g for g in all_grants if g.id not in current_ids]
+    assert {g.resource_fq_name for g in revoked} == set(tables[1:3])
 
 
 @mock.patch.object(PolicyEvaluatorConfig, "opa", "shared")
@@ -463,3 +456,26 @@ def test_private_opa_keeps_answering_past_a_pipe_buffer_of_logs(tmp_path) -> Non
     with policy_evaluator_module.run_opa(str(tmp_path)) as port:
         for _ in range(1000):
             assert requests.post(f"http://127.0.0.1:{port}/v1/data", json={}, timeout=5).ok
+
+
+def test_apply_postgres_settings_disables_nestloop_for_one_transaction(database: Database) -> None:
+    from sqlalchemy import text
+
+    def nestloop(session) -> str:
+        return session.execute(text("SHOW enable_nestloop")).scalar()
+
+    config = PolicyEvaluatorConfig().load()
+    with database.Session.begin() as session:
+        if session.get_bind().dialect.name != "postgresql":
+            # a no-op elsewhere
+            PolicyEvaluator.apply_postgres_settings(session=session, config=config)
+            return
+        PolicyEvaluator.apply_postgres_settings(session=session, config=config)
+        assert nestloop(session) == "on"
+
+    config.postgres_enable_nestloop = False
+    with database.Session.begin() as session:
+        PolicyEvaluator.apply_postgres_settings(session=session, config=config)
+        assert nestloop(session) == "off"
+    with database.Session.begin() as session:
+        assert nestloop(session) == "on"

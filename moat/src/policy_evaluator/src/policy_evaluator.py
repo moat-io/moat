@@ -11,6 +11,7 @@ from typing import Callable, Iterator, Tuple
 from app_logger import Logger, get_logger
 from database import Database
 from models import OpaBundleDbo
+from sqlalchemy import text
 from opa import OpaClient
 from repositories import (
     PolicyEvaluatorResultRepository,
@@ -148,6 +149,15 @@ class PolicyEvaluator:
         self.opa_client: OpaClient = OpaClient()
 
     @staticmethod
+    def apply_postgres_settings(session, config: PolicyEvaluatorConfig) -> None:
+        """Planner settings for the current transaction only; nothing on MySQL."""
+        if session.get_bind().dialect.name != "postgresql":
+            return
+        if not config.postgres_enable_nestloop:
+            # LOCAL: the setting ends with the transaction, so pooled connections never keep it
+            session.execute(text("SET LOCAL enable_nestloop = off"))
+
+    @staticmethod
     def _get_database() -> Database:
         database: Database = Database()
         database.connect()
@@ -224,6 +234,7 @@ class PolicyEvaluator:
             e_tag=bundle_e_tag, policy_hash=bundle_policy_hash
         )
         with database.Session.begin() as session:
+            self.apply_postgres_settings(session=session, config=self.config)
             counts = PolicyEvaluatorResultRepository.merge_results(
                 session=session,
                 platform=self.config.platform,
@@ -233,9 +244,11 @@ class PolicyEvaluator:
             )
 
         summary: str = (
-            f"bundle {bundle_e_tag}: {len(grants)} grants "
-            f"(inserted={counts.inserted}, reactivated={counts.reactivated}, deactivated={counts.deactivated})"
+            f"bundle {bundle_e_tag}: {len(grants)} grants, snapshot {counts.snapshot_id} "
+            f"(new={counts.new_grants}, added={counts.added}, removed={counts.removed})"
         )
+        if not counts.applied:
+            summary += "; not applied, a rollback pinned an older snapshot"
         logger.info(
             f"Policy evaluation complete for {summary}, merged in {time.monotonic() - started:.1f}s"
         )
@@ -260,7 +273,7 @@ class PolicyEvaluator:
             self.opa_client.config.port,
         )
         with run_opa(bundle_path) as port:
-            logger.info(f"Started a private OPA on port {port} for {bundle_path}")
+            logger.debug(f"Started a private OPA on port {port} for {bundle_path}")
             self.opa_client.config.scheme = "http"
             self.opa_client.config.hostname = "127.0.0.1"
             self.opa_client.config.port = str(port)

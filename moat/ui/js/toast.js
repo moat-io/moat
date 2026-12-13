@@ -1,4 +1,4 @@
-
+let hideTimer;
 
 document.body.addEventListener("toast_success", function(evt){
     showSuccessToast(evt.detail.message);
@@ -6,12 +6,14 @@ document.body.addEventListener("toast_success", function(evt){
 
 function showSuccessToast(message){
     const toastElement = document.getElementById('toast-success');
-    toastElement.classList.remove('invisible');
+    // Flowbite's dismiss button leaves `hidden` and `opacity-0` behind
+    toastElement.classList.remove('invisible', 'hidden', 'opacity-0');
 
     const toastElementContent = document.getElementById('toast-success-content');
     toastElementContent.innerText = message
 
-    setTimeout(hideSuccessToast, 1500);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideSuccessToast, 1500);
 }
 
 function hideSuccessToast(){

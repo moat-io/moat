@@ -1,5 +1,126 @@
 # Release Notes
 
+## 0.32.0
+
+### Features
+
+- **Policy evaluator snapshots (ETag versioning)**: every evaluation stores the grants
+  its bundle allowed as a compressed Roaring bitmap in `policy_evaluator_snapshots`,
+  in the same transaction as the results, so a failed run leaves nothing behind. Any
+  retained snapshot can be read back in full and compared with any other. See
+  [Policy Evaluator](policy_evaluator.md#snapshots-and-rollback).
+- **`policy-snapshots` CLI**: `list`, `diff A B [--details]`, `rollback ID`, `promote`
+  and `gc`. Rollback writes only the rows that differ and pins the snapshot, so later
+  evaluations are stored but not applied until `promote`. Role mappings are refreshed
+  after a rollback and after a promote.
+- **Admin → ETag Comparison** (`/etags/`): pick any two retained snapshots, by bundle
+  ETag and date, to see the added, removed and unchanged grant counts and page through
+  the added or removed grants. Defaults to what the latest evaluation changed, and the
+  URL can be bookmarked.
+- **Benchmark script**: `moat/src/_scripts/benchmark_policy_snapshots.py` times merges,
+  history, diff, rollback and gc at scale, with `--trace` for slow statements and
+  `--pg-set` for Postgres settings.
+- **Workflows page**: the runs table refreshes itself (every 5s while a run on screen
+  is queued or running, otherwise every 30s) without adding browser history or losing
+  scroll position or expanded rows. Expanding a run reloads its steps each time. Runs can
+  be filtered by status toggles, and searched by `#id`; clicking a workflow name or graph
+  box, a status badge, or `← #id` filters the runs to match. The graph and definitions
+  fold into a collapsible section (remembered per browser), the runs table has a sticky
+  header, long errors are clipped to two lines with the full text in the expanded row,
+  and the graph is readable in dark mode.
+- **Pagination always visible**: the "Showing x - y of n" bar and the page footer
+  (copyright, environment and versions) are pinned to the bottom of the window on every
+  table, including ETag Comparison.
+- **Policies view** gains search (name and path), sortable names, pagination with a
+  rows-per-page selector, and loading placeholders.
+- **Sidebar** links are real URLs (middle-click opens a new tab), update the address bar,
+  and highlight the current view. Each view sets the browser tab title.
+
+### Performance
+
+- Merging an evaluation is much faster. On a default-configured Postgres 16 in a 4 GB
+  VM, the 8M-grant performance dataset now merges in 4-8 minutes; before this release,
+  re-evaluating even a 1M-grant dataset did not finish within 20 minutes. Unchanged grants are never rewritten, staged rows are
+  loaded in index order, and every temp table is indexed. See
+  [Policy Evaluator](policy_evaluator.md#performance).
+- Per-request OPA client logging (request payloads and responses) moved from `INFO` to
+  `DEBUG`, so a policy evaluation no longer writes a log line per batch request.
+
+### Fixes
+
+- **Duplicate results from overlapping evaluations**: an `evaluate-policy` CLI run
+  overlapping a workflow evaluation could insert duplicate rows. Evaluations, rollbacks
+  and gc now lock their platform's row in `policy_evaluator_state`, and grants have a
+  unique key.
+- **Policies view**: refreshing or bookmarking it returned an unstyled page fragment
+  (Bundles too); search did nothing; and the policy viewer was editable and sent the
+  whole policy in a response header, which could fail with a 502 for large policies.
+- **Bundles view**: column sorting returned 404.
+- **Tables**: the density toggle only resized the headers; column counts and empty-state
+  widths were wrong on Bundles, Policies, ACLs and Resources; and "Clear filters" and
+  the search clear button each sent two requests that could return out of order,
+  leaving stale results on screen.
+- **Other UI**: the policy code editor ignored the light/dark toggle, the success toast
+  never reappeared once dismissed, and workflow runs could not be expanded from the
+  keyboard.
+- **UI accessibility**: footer contrast in dark mode, labels for the theme toggle and
+  sort controls, `aria-sort` on sorted columns, a working breadcrumb Home link, and
+  "Loading…" in the detail drawer instead of the previous row's content.
+- **Workflows**: a skipped run is shown in neutral grey (only failures are red), "Last
+  run" uses the start time like the runs table, and the empty state no longer says runs
+  are "ingested".
+
+### Configuration Changes
+
+- `policy_evaluator.snapshot_retention` (default `20`): snapshots kept by
+  `policy-snapshots gc`, besides the active one.
+- `policy_evaluator.postgres_enable_nestloop` (default `true`): Postgres only. `false`
+  disables nested-loop joins in the merge, rollback and promote transactions; `gc` is
+  never affected. Benchmarks found no gain from turning it off, so only do so if a
+  Postgres instance picks slow nested-loop plans for the merge.
+
+### Dependencies
+
+- Added `pyroaring==1.0.3` for the snapshot bitmaps.
+- Removed the `moment` npm package; timestamps are formatted with the browser's `Intl`
+  APIs in one format (`YYYY-MM-DD HH:mm:ss +HH:MM`), ACLs included.
+- The UI no longer loads the Inter font from Google Fonts, so it works without internet
+  access. It uses the system font unless Inter is installed locally.
+
+### Breaking Changes
+
+- **`policy_evaluator_results` holds only current grants.** The `active` column is
+  gone; a revoked grant is deleted (with its role mapping) and kept in the new
+  `policy_evaluator_grants` table for history. A returning grant gets its original id
+  back and a new `record_created_date`. Queries filtering on `active = true` must drop
+  that condition.
+- **ACL API** (`GET /api/acls/v1`): revoked grants are no longer returned, `access` is
+  always `true`, and `sort_by=access` is no longer accepted (400).
+- **ACL view**: the Access column is removed, as every listed grant is current.
+- `policy_evaluator_results.id` is no longer generated: it is the grant's id in
+  `policy_evaluator_grants`.
+- **Bundles view**: the first column is now labelled **Updated** (it always showed the
+  last-updated date) and sorts in both directions. Newest first is still the default,
+  now written as `sort_ascending=false` in the URL; bookmarks saved before this release
+  carry `sort_ascending=true` and will list the oldest bundles first.
+- **Unused UI files removed**: `principals-table-tags-modal.html`, `policy-detail.html`,
+  `table-detail-modal.html`, `scripts.html` and `js/constants.js`. This only matters if
+  you override or extend Moat's templates.
+
+### Upgrade Notes
+
+- Migration `7ab53f5a1b04` copies every existing result row, revoked ones included,
+  into `policy_evaluator_grants` with the same id, so role mappings stay valid. It then
+  deletes revoked rows from `policy_evaluator_results` and turns the current grants into
+  each platform's first snapshot. Earlier history was never recorded and cannot be
+  recovered.
+- The migration fails if `policy_evaluator_results` holds the same
+  platform/action/principal/resource twice; remove duplicates first.
+- Verified on PostgreSQL. On MySQL 8.0 the unit tests and the migration's upgrade and
+  downgrade pass; the migration drops and re-creates the `roles` foreign key around the
+  change to `policy_evaluator_results.id`, which MySQL otherwise rejects (error 1833).
+  The evaluator has not been run against MySQL at scale.
+
 ## Unreleased
 
 ### Features

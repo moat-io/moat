@@ -2,35 +2,33 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Tuple
 
-from models import OpaBundleDbo, PolicyEvaluatorResultDbo
-from sqlalchemy import (
-    Column,
-    MetaData,
-    String,
-    Table,
-    and_,
-    delete,
-    desc,
-    false,
-    func,
-    insert,
-    literal,
-    or_,
-    select,
-    text,
-    true,
-    update,
+from models import (
+    OpaBundleDbo,
+    PolicyEvaluatorGrantDbo,
+    PolicyEvaluatorResultDbo,
+    grant_key,
 )
+from pyroaring import BitMap
+from sqlalchemy import and_, delete, desc, insert, literal, or_, select, text
 from sqlalchemy.orm import Query
 
+from .policy_evaluator_snapshot_repository import (
+    STAGED_GRANTS,
+    STAGED_IDS,
+    PolicyEvaluatorSnapshotRepository,
+)
 from .repository_base import RepositoryBase
 
 
 @dataclass
 class MergeResultCounts:
-    inserted: int = 0
-    reactivated: int = 0
-    deactivated: int = 0
+    # grants never stored before, including in history
+    new_grants: int = 0
+    added: int = 0
+    removed: int = 0
+    snapshot_id: int | None = None
+    # false while a rollback pins an older snapshot
+    applied: bool = True
 
 
 class PolicyEvaluatorResultRepository(RepositoryBase):
@@ -51,7 +49,6 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
             "platform": PolicyEvaluatorResultDbo.platform,
             "principal_fq_name": PolicyEvaluatorResultDbo.principal_fq_name,
             "resource_fq_name": PolicyEvaluatorResultDbo.resource_fq_name,
-            "active": PolicyEvaluatorResultDbo.active,
             "record_created_date": PolicyEvaluatorResultDbo.record_created_date,
         }
         sort_column = sort_columns.get(
@@ -92,13 +89,6 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
         return total_count, rows
 
     @staticmethod
-    def get_all_active(session) -> Tuple[int, list[PolicyEvaluatorResultDbo]]:
-        query: Query = session.query(PolicyEvaluatorResultDbo).filter(
-            PolicyEvaluatorResultDbo.active == True
-        )
-        return query.count(), query.all()
-
-    @staticmethod
     def merge_results(
         session,
         platform: str,
@@ -107,124 +97,121 @@ class PolicyEvaluatorResultRepository(RepositoryBase):
         opa_bundle: OpaBundleDbo,
     ) -> MergeResultCounts:
         """
-        Reconcile the stored evaluation results for a given platform/action with
-        the freshly computed set of allowed (principal_fq_name, resource_fq_name)
-        grants.
+        Store the freshly computed set of allowed (principal_fq_name, resource_fq_name)
+        grants for a platform/action as a new snapshot, and make policy_evaluator_results
+        hold exactly those grants unless a rollback pinned an older snapshot.
 
-        * grants not yet present are inserted (record_created_date defaults to now)
-        * grants present but previously soft-deleted are reactivated
-        * stored active grants no longer present are soft-deleted
+        * grants never seen before are added to policy_evaluator_grants
+        * returning grants reuse their stored id
+        * current grants no longer allowed are deleted, new ones inserted; others are untouched
 
-        Changed rows explicitly set record_updated_date (covering MySQL as well as
-        Postgres's BEFORE UPDATE trigger) and record the bundle that produced the change.
+        Everything happens in the caller's transaction, so a failure leaves no trace.
         """
         # set based, as millions of grants are too many to load as ORM objects
-        results = PolicyEvaluatorResultDbo.__table__
-        staged = Table(
-            "tmp_policy_evaluator_grants",
-            MetaData(),
-            Column("principal_fq_name", String(512)),
-            Column("resource_fq_name", String(512)),
-            prefixes=["TEMPORARY"],
-        )
+        snapshots = PolicyEvaluatorSnapshotRepository
+        stored = PolicyEvaluatorGrantDbo.__table__
+        staged = STAGED_GRANTS
         connection = session.connection()
-        is_mysql: bool = connection.dialect.name == "mysql"
-        if is_mysql:
-            # DROP TEMPORARY TABLE avoids MySQL's implicit transaction commit on plain DROP TABLE,
-            # and an inline prefix index avoids O(N^2) nested-loop scans on EXISTS checks.
-            connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
-            connection.execute(
-                text(
-                    f"CREATE TEMPORARY TABLE {staged.name} ("
-                    "principal_fq_name VARCHAR(512), "
-                    "resource_fq_name VARCHAR(512), "
-                    "INDEX ix_tmp_pe_grants (principal_fq_name(255), resource_fq_name(255))"
-                    ")"
-                )
-            )
-        else:
-            staged.drop(connection, checkfirst=True)
-            staged.create(connection)
-
-        try:
-            rows: set[Tuple[str, str]] = set(grants)
-            if connection.dialect.name == "postgresql":
-                with connection.connection.cursor() as cursor:
-                    with cursor.copy(
-                        f"COPY {staged.name} (principal_fq_name, resource_fq_name) FROM STDIN"
-                    ) as copy:
-                        for row in rows:
-                            copy.write_row(row)
-                # temp tables are never auto-analyzed, and stale stats on the results table
-                # make the planner pick a nested loop over millions of rows
-                connection.execute(text(f"ANALYZE {staged.name}, {results.name}"))
-            elif rows:
-                connection.execute(
-                    staged.insert(),
-                    [{"principal_fq_name": p, "resource_fq_name": r} for p, r in rows],
-                )
-
-            def is_staged(row):
-                return (
-                    select(1)
-                    .select_from(staged)
-                    .where(
-                        staged.c.principal_fq_name == row.c.principal_fq_name,
-                        staged.c.resource_fq_name == row.c.resource_fq_name,
-                    )
-                    .exists()
-                )
-
-            in_scope = and_(results.c.platform == platform, results.c.action == action)
-            bundle = {
-                "bundle_e_tag": opa_bundle.e_tag,
-                "bundle_policy_hash": opa_bundle.policy_hash,
+        state = snapshots.lock_state(session=session, platform=platform, action=action)
+        # in key order, so the staged primary key and the grants' unique index fill page by page
+        # instead of touching a random page per row
+        rows: list[Tuple[str, str, str]] = sorted(
+            {
+                (grant_key(platform, action, principal, resource), principal, resource)
+                for principal, resource in grants
             }
-            counts: MergeResultCounts = MergeResultCounts()
-            counts.deactivated = connection.execute(
-                update(results)
-                .where(in_scope, results.c.active == true(), ~is_staged(results))
-                .values(active=False, record_updated_date=func.now(), **bundle)
-            ).rowcount
-            counts.reactivated = connection.execute(
-                update(results)
-                .where(in_scope, results.c.active == false(), is_staged(results))
-                .values(active=True, record_updated_date=func.now(), **bundle)
-            ).rowcount
-            # drop staged grants that already have a row, so the insert below never reads the table
-            # it writes to (with stale stats that plans a scan of the growing table per inserted row)
+        )
+
+        snapshots.create_staged(connection, staged, STAGED_IDS)
+        snapshots.load_staged(connection, staged, rows)
+        if connection.dialect.name == "postgresql":
+            # stale stats on the stored tables make the planner pick a nested loop over millions of rows
             connection.execute(
-                delete(staged).where(
-                    select(1)
-                    .select_from(results)
-                    .where(
-                        in_scope,
-                        results.c.principal_fq_name == staged.c.principal_fq_name,
-                        results.c.resource_fq_name == staged.c.resource_fq_name,
-                    )
-                    .exists()
-                )
+                text(f"ANALYZE {stored.name}, {PolicyEvaluatorResultDbo.__tablename__}")
             )
-            counts.inserted = connection.execute(
-                # SQLAlchemy reports -1 for an INSERT's rowcount unless asked to keep it
-                insert(results)
-                .execution_options(preserve_rowcount=True)
-                .from_select(
-                    ["principal_fq_name", "resource_fq_name", "platform", "action", "active", *bundle],
-                    select(
-                        staged.c.principal_fq_name,
-                        staged.c.resource_fq_name,
-                        literal(platform),
-                        literal(action),
-                        true(),
-                        literal(opa_bundle.e_tag),
-                        literal(opa_bundle.policy_hash),
-                    ),
-                )
-            ).rowcount
-            return counts
-        finally:
-            if is_mysql:
-                connection.execute(text(f"DROP TEMPORARY TABLE IF EXISTS {staged.name}"))
-            else:
-                staged.drop(connection, checkfirst=True)
+
+        same_grant = and_(
+            stored.c.grant_key == staged.c.grant_key,
+            stored.c.platform == platform,
+            stored.c.action == action,
+            stored.c.principal_fq_name == staged.c.principal_fq_name,
+            stored.c.resource_fq_name == staged.c.resource_fq_name,
+        )
+        connection.execute(
+            insert(STAGED_IDS).from_select(
+                ["grant_id"], select(stored.c.id).select_from(staged.join(stored, same_grant))
+            )
+        )
+        # leave only unseen grants staged, so the insert below never reads the table it writes to
+        connection.execute(
+            delete(staged).where(
+                select(1)
+                .select_from(stored)
+                .where(stored.c.grant_key == staged.c.grant_key)
+                .exists()
+            )
+        )
+        counts: MergeResultCounts = MergeResultCounts()
+        counts.new_grants = connection.execute(
+            # SQLAlchemy reports -1 for an INSERT's rowcount unless asked to keep it
+            insert(stored)
+            .execution_options(preserve_rowcount=True)
+            .from_select(
+                [
+                    "grant_key",
+                    "platform",
+                    "action",
+                    "principal_fq_name",
+                    "resource_fq_name",
+                    "bundle_e_tag",
+                    "bundle_policy_hash",
+                ],
+                select(
+                    staged.c.grant_key,
+                    literal(platform),
+                    literal(action),
+                    staged.c.principal_fq_name,
+                    staged.c.resource_fq_name,
+                    literal(opa_bundle.e_tag),
+                    literal(opa_bundle.policy_hash),
+                ).order_by(staged.c.grant_key),
+            )
+        ).rowcount
+        connection.execute(
+            insert(STAGED_IDS).from_select(
+                ["grant_id"],
+                select(stored.c.id).select_from(
+                    staged.join(stored, stored.c.grant_key == staged.c.grant_key)
+                ),
+            )
+        )
+
+        bitmap: BitMap = snapshots.staged_bitmap(connection)
+        if len(bitmap) != len(rows):
+            # a stored grant shares a key with a staged one but not its names
+            raise RuntimeError(
+                f"Resolved {len(bitmap)} grant ids for {len(rows)} grants: grant_key collision"
+            )
+        snapshot = snapshots.store_snapshot(
+            session=session,
+            state=state,
+            bitmap=bitmap,
+            bundle_e_tag=opa_bundle.e_tag,
+            bundle_policy_hash=opa_bundle.policy_hash,
+        )
+        counts.snapshot_id = snapshot.id
+        if state.pinned:
+            counts.applied = False
+        else:
+            counts.added, counts.removed = snapshots.apply_staged_ids(
+                connection=connection,
+                platform=platform,
+                action=action,
+                bundle_e_tag=opa_bundle.e_tag,
+                bundle_policy_hash=opa_bundle.policy_hash,
+            )
+            state.active_snapshot_id = snapshot.id
+        # dropped only on success: after an error the Postgres transaction refuses statements,
+        # and create_staged clears what a failed MySQL run leaves behind
+        snapshots.drop_staged(connection, staged, STAGED_IDS)
+        return counts

@@ -180,7 +180,8 @@ class OpaClient:
     ) -> dict | None:
         opa_payload: dict = opa_request.dict()
         try:
-            logger.info(f"OPA request: url: {url} payload: {opa_payload}")
+            # lazy args: the evaluator sends ~10^5 large requests, so skip formatting unless debug is on
+            logger.debug("OPA request: url: %s payload: %s", url, opa_payload)
             response: requests.Response = requests.post(
                 url=url, json=opa_payload, timeout=float(self.config.timeout_seconds)
             )
@@ -188,8 +189,8 @@ class OpaClient:
             logger.exception(f"Unexpected error querying OPA: {e}")
             return None
 
-        logger.info(
-            f"OPA response: status code: {response.status_code} Json: {response.json()} Body: {response.text}"
+        logger.debug(
+            f"OPA response: status code: {response.status_code} Body: {response.text}"
         )
         if response.status_code != 200:
             logger.exception(

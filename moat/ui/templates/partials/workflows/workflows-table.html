@@ -2,12 +2,25 @@
 {% from "partials/common/table-footer-macro.html" import table_footer_macro %}
 {% from "partials/common/table-skeleton.html" import table_skeleton %}
 
+{# Refreshes the table on its own: every 5s while a run on screen is in flight, so
+   its status and steps move without a reload, otherwise every 30s to pick up new
+   runs. Polls skip the progress bar and the browser history. #}
+{% set in_flight = (executions or []) | selectattr('execution.status', 'in', ['queued', 'running']) | list %}
+{% if not initial_load %}
+<div data-moat-poll
+     hx-get="/workflows/table"
+     hx-target="#workflows-table"
+     hx-trigger="every {{ '5s' if in_flight else '30s' }}"
+     hx-include="#app-state-search-term, #app-state-page-size, #app-state-page-number, #workflows-filter-form"
+     hx-headers='{"X-Moat-Poll": "true"}'></div>
+{% endif %}
+
 <div class="flex flex-col moat-busy" id="workflows-table-body-wrapper">
-    <div class="overflow-x-auto">
+    <div data-moat-scroll class="overflow-auto max-h-[calc(100vh-23rem)] min-h-[12rem]">
         <div class="inline-block min-w-full align-middle">
-            <div class="overflow-hidden shadow-sm">
+            <div class="shadow-sm">
                 <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-600">
-                    <thead class="bg-gray-100 dark:bg-gray-700">
+                    <thead class="sticky top-0 z-10 bg-gray-100 shadow-xs dark:bg-gray-700">
                     <tr>
                         {% for heading in ["Run", "Workflow", "Trigger", "Status", "Started", "Duration", "Error / reason"] %}
                         <th scope="col" class="moat-cell text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">{{ heading }}</th>
@@ -27,4 +40,4 @@
     </div>
 </div>
 
-{{ table_footer_macro("workflows", query_state, page_size_options, False) }}
+{{ table_footer_macro("workflows", query_state, page_size_options) }}

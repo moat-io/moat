@@ -108,3 +108,45 @@ def test_table_links_a_run_to_the_run_and_bundle_that_triggered_it(
     assert "refresh_bundle" in steps
     assert "new bundle etag-1 (trino)" in steps
     assert "bundle etag-1: 37 grants" not in steps
+
+
+
+def test_table_filters_by_status_and_run_id(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    ok_id = _add_run(database_empty, "status_ok", "success")
+    _add_run(database_empty, "status_bad", "failure", "boom")
+    _add_run(database_empty, "status_skip", "skipped", "nothing to do")
+
+    by_status = flask_test_client.get(
+        "/workflows/table?search_term=status_&status=failure&status=skipped",
+        headers={"HX-Request": "true"},
+    )
+    page = by_status.get_data(as_text=True)
+    assert ">status_bad<" in page and ">status_skip<" in page
+    assert ">status_ok<" not in page
+    assert "status=failure&status=skipped" in by_status.headers["HX-Push-Url"]
+
+    by_id = flask_test_client.get(
+        f"/workflows/table?search_term=%23{ok_id}", headers={"HX-Request": "true"}
+    ).get_data(as_text=True)
+    assert ">status_ok<" in by_id
+    assert ">status_bad<" not in by_id
+
+
+def test_table_polls_fast_while_runs_are_in_flight_without_pushing_history(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    idle = flask_test_client.get(
+        "/workflows/table?search_term=poll_running", headers={"HX-Request": "true"}
+    ).get_data(as_text=True)
+    assert 'hx-trigger="every 30s"' in idle
+    assert "No runs match these filters" in idle
+
+    _add_run(database_empty, "poll_running", "running")
+    polled = flask_test_client.get(
+        "/workflows/table?search_term=poll_running",
+        headers={"HX-Request": "true", "X-Moat-Poll": "true"},
+    )
+    assert 'hx-trigger="every 5s"' in polled.get_data(as_text=True)
+    assert "HX-Push-Url" not in polled.headers

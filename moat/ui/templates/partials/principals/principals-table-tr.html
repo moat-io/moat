@@ -1,23 +1,25 @@
 {% from "partials/common/detail-drawer.html" import drawer_trigger %}
 {% from "partials/common/table-empty-state.html" import table_empty_state %}
+{% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
+{% from "partials/common/badge.html" import badge %}
 {% for principal in principals %}
 <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
-    <td class="w-4 p-4">
+    <td class="w-4 moat-cell">
     </td>
-    <td class="p-4 text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
-        <div class="text-base font-semibold text-gray-900 dark:text-white">{{ principal.first_name }} {{ principal.last_name }}</div>
+    <td class="moat-cell text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
+        <div class="moat-cell-title text-base font-semibold text-gray-900 dark:text-white">{{ principal.first_name }} {{ principal.last_name }}</div>
         <div class="text-sm font-normal text-gray-500 dark:text-gray-400">{{ principal.user_name }}</div>
     </td>
-    <td class="p-4 whitespace-nowrap">
-        <span class="bg-green-100 text-green-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-green-900 dark:text-green-300">{{ principal.source_type | capitalize }}</span>
+    <td class="moat-cell whitespace-nowrap">
+        {{ badge(principal.source_type | capitalize, 'green') }}
         {% if principal.active == false %}
-        <span class="bg-red-100 text-red-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-sm dark:bg-red-900 dark:text-red-300">Inactive</span>
+        {{ badge('Inactive', 'red') }}
         {% endif %}
     </td>
-    <td class="p-4 text-sm font-normal text-gray-500 dark:text-gray-400">
+    <td class="moat-cell text-sm font-normal text-gray-500 dark:text-gray-400">
         {{ attribute_pill_list(principal.attributes, 'principals') }}
     </td>
-    <td class="p-4 space-x-2 whitespace-nowrap">
+    <td class="moat-cell space-x-2 whitespace-nowrap">
         <button
                 {{ drawer_trigger('principal-detail-drawer', '/principals/' ~ principal.principal_id ~ '/detail') }}
                 type="button"

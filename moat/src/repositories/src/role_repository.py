@@ -14,7 +14,7 @@ class RoleRepository:
     def reconcile(
         session, max_users_per_role: int, max_resources_per_role: int
     ) -> RoleRepositoryResultCounts:
-        """Rebuild active ACL role assignments in SQL, writing only mapping deltas."""
+        """Rebuild ACL role assignments in SQL, writing only mapping deltas."""
         is_mysql = session.get_bind().dialect.name == "mysql"
         role_id_expression = (
             f"""CONCAT(
@@ -46,8 +46,7 @@ class RoleRepository:
                         ORDER BY resource_fq_name
                     ) AS resource_rank
                 FROM policy_evaluator_results
-                WHERE active IS TRUE
-                  AND platform IS NOT NULL
+                WHERE platform IS NOT NULL
                   AND action IS NOT NULL
                   AND principal_fq_name IS NOT NULL
                   AND resource_fq_name IS NOT NULL
@@ -103,7 +102,6 @@ class RoleRepository:
                 SELECT 1
                 FROM policy_evaluator_results AS acl
                 WHERE acl.id = mapping.policy_evaluator_result_id
-                  AND acl.active IS TRUE
                   AND acl.platform IS NOT NULL
                   AND acl.action IS NOT NULL
                   AND acl.principal_fq_name IS NOT NULL
@@ -117,7 +115,6 @@ class RoleRepository:
                 SELECT 1
                 FROM policy_evaluator_results AS acl
                 WHERE acl.id = mapping.policy_evaluator_result_id
-                  AND acl.active IS TRUE
                   AND acl.platform IS NOT NULL
                   AND acl.action IS NOT NULL
                   AND acl.principal_fq_name IS NOT NULL

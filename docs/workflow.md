@@ -241,9 +241,10 @@ worker then ran (execution 6, `workflow_success`, success).
 - Redis and Celery are now required for core moat: without them bundles are never refreshed.
 - A queued run whose Celery message was lost (e.g. Redis restarted without persistence) blocks new
   runs of its workflow for up to 6 hours, until the row counts as expired.
-- `evaluate-policy` from the CLI doesn't take the workflow lock, so it can run alongside a workflow
-  evaluation and insert duplicate results.
-- The 8M-grant performance merge has not been seen to finish in reasonable time.
+- `evaluate-policy` from the CLI doesn't take the workflow lock. It can overlap a workflow
+  evaluation, but the policy evaluator's per-platform lock makes the two merges run one after the other.
+- The 8M-grant performance merge takes 4-8 minutes on a default-configured Postgres 16 in a 4 GB VM
+  (see [Policy Evaluator](policy_evaluator.md#performance)).
 - Admin → Workflows in the UI shows a graph of how workflows start each other (coloured by last run), the configured workflows and the run history; it cannot start runs.
 - Only success chaining exists; nothing triggers on failure.
 - Kubernetes Jobs that chain into Celery need network access to the broker (Redis).
