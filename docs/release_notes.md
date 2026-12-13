@@ -110,8 +110,10 @@
   recovered.
 - The migration fails if `policy_evaluator_results` holds the same
   platform/action/principal/resource twice; remove duplicates first.
-- Verified on PostgreSQL. The MySQL path is implemented (LONGBLOB bitmaps, inline
-  temp-table keys, batched loads) but has not been run against MySQL yet.
+- Verified on PostgreSQL. On MySQL 8.0 the unit tests and the migration's upgrade and
+  downgrade pass; the migration drops and re-creates the `roles` foreign key around the
+  change to `policy_evaluator_results.id`, which MySQL otherwise rejects (error 1833).
+  The evaluator has not been run against MySQL at scale.
 
 ## Unreleased
 

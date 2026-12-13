@@ -104,9 +104,7 @@ def upgrade() -> None:
         op.alter_column(RESULTS, "id", server_default=None)
         op.execute(f"DROP SEQUENCE IF EXISTS {RESULTS}_id_seq")
     else:
-        op.alter_column(
-            RESULTS, "id", existing_type=sa.Integer(), autoincrement=False, existing_nullable=False
-        )
+        _alter_results_id_mysql(autoincrement=False)
     op.create_foreign_key(f"fk_{RESULTS}_grant", RESULTS, GRANTS, ["id"], ["id"])
 
     snapshots = op.create_table(
@@ -176,6 +174,33 @@ def upgrade() -> None:
         )
 
 
+def _alter_results_id_mysql(autoincrement: bool) -> None:
+    """
+    MySQL refuses to MODIFY a column a foreign key points at (error 1833), and
+    roles.policy_evaluator_result_id points at results.id - so that key is dropped
+    around the change and re-created as it was.
+    """
+    role_keys: list[dict] = [
+        key
+        for key in sa.inspect(op.get_bind()).get_foreign_keys("roles")
+        if key["referred_table"] == RESULTS
+    ]
+    for key in role_keys:
+        op.drop_constraint(key["name"], "roles", type_="foreignkey")
+    op.alter_column(
+        RESULTS, "id", existing_type=sa.Integer(), autoincrement=autoincrement, existing_nullable=False
+    )
+    for key in role_keys:
+        op.create_foreign_key(
+            key["name"],
+            "roles",
+            RESULTS,
+            key["constrained_columns"],
+            key["referred_columns"],
+            ondelete=key["options"].get("ondelete"),
+        )
+
+
 def downgrade() -> None:
     """Downgrade schema; snapshot history is lost and revoked grants return as inactive rows."""
     dialect: str = op.get_bind().dialect.name
@@ -205,9 +230,7 @@ def downgrade() -> None:
         )
         op.alter_column(RESULTS, "id", server_default=sa.text(f"nextval('{RESULTS}_id_seq')"))
     else:
-        op.alter_column(
-            RESULTS, "id", existing_type=sa.Integer(), autoincrement=True, existing_nullable=False
-        )
+        _alter_results_id_mysql(autoincrement=True)
 
     op.drop_index(f"ix_{GRANTS}_scope", table_name=GRANTS)
     op.drop_table(GRANTS)
