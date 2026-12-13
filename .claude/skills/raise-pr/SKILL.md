@@ -104,7 +104,12 @@ Use the GitHub CLI (`gh`) to create a PR from the feature/bugfix branch to
 blocker.
 
 Use a descriptive title and a body that summarizes the user-visible changes
-and lists the tests/checks actually run. For example:
+and lists the tests/checks actually run. The PR's `## Summary` must include the
+content of the versioned entry added to `docs/release_notes.md`, including its
+version number and applicable feature, configuration-change, and breaking-change
+details. Reuse that changelog wording directly where practical; do not replace it
+with a shorter summary that omits release-note details. Keep test results in a
+separate `## Tests` section. For example:
 
 ```bash
 gh pr create \
@@ -112,7 +117,15 @@ gh pr create \
   --head "$(git branch --show-current)" \
   --title "feat(scope): concise summary" \
   --body "## Summary
-- Describe the change.
+## <version>
+### Features
+- Copy the versioned changelog details.
+
+### Configuration Changes
+- Include this category only if present in the changelog.
+
+### Breaking Changes
+- Include this category only if present in the changelog.
 
 ## Tests
 - List checks actually run."
