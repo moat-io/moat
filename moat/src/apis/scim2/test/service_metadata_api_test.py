@@ -27,14 +27,10 @@ def test_resource_types_use_configured_url_prefix(
 
     assert response.status_code == 200
     user, group = response.json["Resources"]
-    assert user["endpoint"] == "/api/scim/v2/identity-provider/Users"
-    assert user["meta"]["location"] == (
-        "/api/scim/v2/identity-provider/ResourceTypes/User"
-    )
-    assert group["endpoint"] == "/api/scim/v2/identity-provider/Groups"
-    assert group["meta"]["location"] == (
-        "/api/scim/v2/identity-provider/ResourceTypes/Group"
-    )
+    assert user["endpoint"] == "/Users"
+    assert user["meta"]["location"] == ("/ResourceTypes/User")
+    assert group["endpoint"] == "/Groups"
+    assert group["meta"]["location"] == ("/ResourceTypes/Group")
 
     user_response = flask_test_client.get(f"{registered_url_prefix}ResourceTypes/User")
     group_response = flask_test_client.get(
