@@ -2556,10 +2556,11 @@
 <h2 id="apiscimscim_schema_path"><code>api.scim.scim_schema_path</code></h2>
 <ul>
 <li>Type: <code>string</code></li>
-<li>Default: <code>moat/config</code></li>
+<li>Default: bundled SCIM API <code>schema/</code> directory</li>
 <li>Example: <code>/opt/moat/scim</code></li>
 </ul>
-<p>Directory containing SCIM schema JSON files.</p>
+<p>Directory containing SCIM schema JSON files. The bundled default is resolved relative to the SCIM API package, so it
+does not depend on the application's working directory.</p>
 <h2 id="apiscimscim_schema_file_regex"><code>api.scim.scim_schema_file_regex</code></h2>
 <ul>
 <li>Type: <code>string</code></li>

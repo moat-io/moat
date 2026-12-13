@@ -607,6 +607,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#urnietfparamsscimschemasextensionmoatio20user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        urn:ietf:params:scim:schemas:extension:moatio:2.0:User
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#urnietfparamsscimschemascore20group" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1216,6 +1227,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#urnietfparamsscimschemasextensionmoatio20user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        urn:ietf:params:scim:schemas:extension:moatio:2.0:User
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#urnietfparamsscimschemascore20group" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1386,21 +1408,22 @@ endpoint has been provided, which allows auto-configuration of clients. </p>
 <h3 id="authentication">Authentication</h3>
 <p>See <a href="../../security/auth/">auth</a> for details of API authentication </p>
 <h2 id="schemas">Schemas</h2>
-<p>Moat provides two default SCIM2.0 schemas, User and Group. </p>
-<p>The default schema files are located at:</p>
+<p>Moat provides three SCIM schemas: the core User and Group schemas, and a Moatio User extension.</p>
+<p>The schema files are located in <code>moat/src/apis/scim2/schema</code>:</p>
 <ul>
-<li><code>/moat/config/scim_user_schema.json</code></li>
-<li><code>/moat/config/scim_group_schema.json</code></li>
+<li><code>scim_user_schema.json</code></li>
+<li><code>scim_group_schema.json</code></li>
+<li><code>scim_moatio_user_schema.json</code></li>
 </ul>
-<p>Schema definitions are provided as individual JSON files on the Moat filesystem. The default files are
-<code>moat/config/scim_user_schema.json</code> and <code>moat/config/scim_group_schema.json</code>. To add or replace definitions, mount the
+<p>Schema definitions are provided as individual JSON files on the Moat filesystem. To add or replace definitions, mount the
 files in the configured schema directory and ensure their filenames match the configured regex:</p>
 <pre><code class="language-yaml">api.scim.scim_schema_path: /opt/moat/scim
 api.scim.scim_schema_file_regex: scim_.*_schema\.json
 </code></pre>
-<p>By default, the directory is <code>moat/config</code> and the regex is <code>scim_.*_schema\.json</code>. Every matching JSON file is
-loaded and exposed by the <code>/Schemas</code> collection endpoint. Each file should contain a SCIM Schema resource, including
-an <code>id</code> and its schema attributes. For example:</p>
+<p>By default, the directory is the bundled <code>moat/src/apis/scim2/schema</code> directory (resolved relative to the SCIM API
+package) and the regex is <code>scim_.*_schema\.json</code>. Every matching JSON file is loaded and exposed by the <code>/Schemas</code>
+collection endpoint. Each file should contain a SCIM Schema resource, including an <code>id</code> and its schema attributes. For
+example:</p>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;urn:example:params:scim:schemas:custom:Employee&quot;,
   &quot;name&quot;: &quot;Employee&quot;,
@@ -1422,8 +1445,7 @@ an <code>id</code> and its schema attributes. For example:</p>
 <p>Custom schema definitions can be presented in exactly the same way: put each definition in a matching JSON file in the
 configured directory. Clients can list all discovered schemas at <code>/Schemas</code> or retrieve an individual definition at
 <code>/Schemas/&lt;schema-id&gt;</code> (URL-encode the schema ID as required by the client). Publishing a schema describes its
-attributes to SCIM clients; it does not configure Moat's payload extraction. For custom payload attributes, configure
-the relevant <code>jsonpath</code> settings described below.</p>
+attributes to SCIM clients; payload extraction is configured separately as described below.</p>
 <h3 id="urnietfparamsscimschemascore20user">urn:ietf:params:scim:schemas:core:2.0:User</h3>
 <table>
 <thead>
@@ -1437,12 +1459,17 @@ the relevant <code>jsonpath</code> settings described below.</p>
 <tr>
 <td><code>id</code></td>
 <td>string</td>
-<td>User ID in source system. Defaults to UUID if not set</td>
+<td>User ID assigned by Moat</td>
+</tr>
+<tr>
+<td><code>externalId</code></td>
+<td>string</td>
+<td>Source system's identifier, returned without changes</td>
 </tr>
 <tr>
 <td><code>userName</code></td>
 <td>string</td>
-<td>The username which will be provided to OPA / Trino</td>
+<td>User's username</td>
 </tr>
 <tr>
 <td><code>name.givenName</code></td>
@@ -1455,34 +1482,57 @@ the relevant <code>jsonpath</code> settings described below.</p>
 <td>User's last name</td>
 </tr>
 <tr>
-<td><code>emails</code></td>
-<td>array</td>
-<td></td>
-</tr>
-<tr>
-<td><code>emails[].value</code></td>
-<td>email</td>
-<td>Email address. Only primary is captured</td>
-</tr>
-<tr>
-<td><code>emails[].primary</code></td>
-<td>bool</td>
-<td>Primary email or other</td>
+<td><code>email</code></td>
+<td>string</td>
+<td>User's single email address</td>
 </tr>
 <tr>
 <td><code>active</code></td>
-<td>bool</td>
-<td>Whether the user is active or not</td>
+<td>boolean</td>
+<td>Whether the user is active</td>
+</tr>
+</tbody>
+</table>
+<h3 id="urnietfparamsscimschemasextensionmoatio20user">urn:ietf:params:scim:schemas:extension:moatio:2.0:User</h3>
+<p>The Moatio User extension provides Moat-specific identity fields and a collection of user attributes:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>attributes</code></td>
+<td>array of complex values</td>
+<td>Additional attributes for Moat</td>
 </tr>
 <tr>
-<td><code>entitlements</code></td>
-<td>array</td>
-<td></td>
-</tr>
-<tr>
-<td><code>entitlements[].value</code></td>
+<td><code>attributes[].Key</code></td>
 <td>string</td>
-<td>The user's entitlement</td>
+<td>Attribute name</td>
+</tr>
+<tr>
+<td><code>attributes[].Values</code></td>
+<td>array of strings</td>
+<td>Attribute values</td>
+</tr>
+<tr>
+<td><code>trinoUsername</code></td>
+<td>string</td>
+<td>Username for the user's Trino account</td>
+</tr>
+<tr>
+<td><code>entraObjectId</code></td>
+<td>string</td>
+<td>Microsoft Entra object ID</td>
+</tr>
+<tr>
+<td><code>redshiftUsername</code></td>
+<td>string</td>
+<td>Username for the user's Redshift account</td>
 </tr>
 </tbody>
 </table>
@@ -1499,7 +1549,12 @@ the relevant <code>jsonpath</code> settings described below.</p>
 <tr>
 <td><code>id</code></td>
 <td>string</td>
-<td>User ID in source system. Defaults to UUID if not set</td>
+<td>Group ID assigned by Moat</td>
+</tr>
+<tr>
+<td><code>externalId</code></td>
+<td>string</td>
+<td>Source system's identifier, returned without changes</td>
 </tr>
 <tr>
 <td><code>displayName</code></td>
@@ -1541,7 +1596,7 @@ the relevant <code>jsonpath</code> settings described below.</p>
 <h4 id="2-define-jsonpaths-to-extract-the-required-information">2. Define <code>jsonpaths</code> to extract the required information</h4>
 <p>Moat's SCIM interface uses <code>jsonpath</code> to extract the required values from the SCIM payload which are needed for ingestion
 into the database. See the <code>ScimConfig</code> class or <a href="../../config/properties/">configuration</a> for details.</p>
-<pre><code>// schema
+<pre><code>// schema (core user)
 {
     &quot;id&quot;: &quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;,
     &quot;name&quot;: &quot;User&quot;,
@@ -1560,39 +1615,60 @@ into the database. See the <code>ScimConfig</code> class or <a href="../../confi
 
 // payload
 {
-    &quot;schemas&quot;: [&quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;],
+    &quot;schemas&quot;: [
+        &quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;,
+        &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;
+    ],
+    &quot;id&quot;: &quot;alice.cooper@moat.io&quot;,
     &quot;userName&quot;: &quot;alice.cooper&quot;,
-    &quot;email&quot;: &quot;alice.cooper@moat.io&quot;
+    &quot;email&quot;: &quot;alice.cooper@moat.io&quot;,
+    &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;: {
+        &quot;attributes&quot;: [
+            {&quot;Key&quot;: &quot;Employee&quot;, &quot;Values&quot;: [&quot;True&quot;]},
+            {&quot;Key&quot;: &quot;Redact&quot;, &quot;Values&quot;: [&quot;PII&quot;]},
+            {&quot;Key&quot;: &quot;Domain&quot;, &quot;Values&quot;: [&quot;Sales, Customer, HR&quot;]}
+        ],
+        &quot;trinoUsername&quot;: &quot;alice.cooper&quot;,
+        &quot;entraObjectId&quot;: &quot;1234567890&quot;,
+        &quot;redshiftUsername&quot;: &quot;alice.cooper&quot;
+    }
 }
 
 // config
 scim.principal_fq_name_jsonpath: &quot;$.userName&quot;
 scim.principal_email_jsonpath: &quot;$.email&quot;
+scim.principal_attributes_jsonpath: &quot;$.'urn:ietf:params:scim:schemas:extension:moatio:2.0:User'.attributes&quot;
 </code></pre>
 <h4 id="3-run-the-scim-test-tool-to-check-for-compliance">3. Run the SCIM test tool to check for compliance</h4>
 <p>Check <a href="../../developer_setup/">developer setup</a> for details of the <code>scim2-cli</code> tool which can be used to test schemas</p>
 <h3 id="attribute-extraction">Attribute extraction</h3>
 <p>As Moat is designed for both ABAC and RBAC usage, the SCIM interface supports attributes to be extracted from any part of the payload.</p>
-<p>In this example, a custom schema is defined (a better name is suggested) and attributes are being extracted from it using the <code>jsonpath</code>
-expression. All keys selected by the <code>jsonpath</code> are converted to key-value pairs and applied to the user.</p>
+<p>In this example, the Moatio extension's <code>attributes</code> list is extracted using the <code>jsonpath</code> expression.
+Each item's <code>Key</code> and <code>Values</code> become a key-value attribute on the user.</p>
 <p>Multi-value attributes are stored as comma-seperated text, but split into individual values by the bundler.</p>
 <pre><code>// payload
 {
     &quot;schemas&quot;: [
         &quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;,
-        &quot;urn:ietf:params:scim:custom&quot;,
+        &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;
     ],
+    &quot;id&quot;: &quot;alice.cooper@moat.io&quot;,
     &quot;userName&quot;: &quot;alice.cooper&quot;,
-    &quot;email&quot;: &quot;alice.cooper@moat.io&quot;
-    &quot;urn:ietf:params:scim:custom&quot;: {
-        &quot;Employee&quot;: &quot;True&quot;,
-        &quot;Redact&quot;: &quot;PII&quot;,
-        &quot;Domain&quot;: [&quot;Sales&quot;, &quot;Customer&quot;, &quot;HR&quot;],
-    },
+    &quot;email&quot;: &quot;alice.cooper@moat.io&quot;,
+    &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;: {
+        &quot;attributes&quot;: [
+            {&quot;Key&quot;: &quot;Employee&quot;, &quot;Values&quot;: [&quot;True&quot;]},
+            {&quot;Key&quot;: &quot;Redact&quot;, &quot;Values&quot;: [&quot;PII&quot;]},
+            {&quot;Key&quot;: &quot;Domain&quot;, &quot;Values&quot;: [&quot;Sales&quot;, &quot;Customer&quot;, &quot;HR&quot;]}
+        ],
+        &quot;trinoUsername&quot;: &quot;alice.cooper&quot;,
+        &quot;entraObjectId&quot;: &quot;1234567890&quot;,
+        &quot;redshiftUsername&quot;: &quot;alice.cooper&quot;
+    }
 }
 
 // config
-scim.principal_attributes_jsonpath = &quot;$.'urn:ietf:params:scim:custom'&quot;
+scim.principal_attributes_jsonpath = &quot;$.'urn:ietf:params:scim:schemas:extension:moatio:2.0:User'.attributes&quot;
 </code></pre>
 <p><strong>Extracted Attributes</strong></p>
 <table>

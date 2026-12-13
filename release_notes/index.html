@@ -1029,6 +1029,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#0310" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.31.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.31.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#features_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuration-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration Changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#breaking-changes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking Changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#0210" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1052,7 +1102,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_1" class="md-nav__link">
+  <a href="#breaking-changes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking Changes
@@ -1063,7 +1113,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#configuration-changes" class="md-nav__link">
+  <a href="#configuration-changes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Configuration Changes
@@ -1224,6 +1274,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#0310" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.31.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.31.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#features_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuration-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration Changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#breaking-changes_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking Changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#0210" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1247,7 +1347,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#breaking-changes_1" class="md-nav__link">
+  <a href="#breaking-changes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Breaking Changes
@@ -1258,7 +1358,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#configuration-changes" class="md-nav__link">
+  <a href="#configuration-changes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Configuration Changes
@@ -1409,16 +1509,47 @@
 <li><code>GET /principals/&lt;id&gt;/history-modal</code> is now <code>GET /principals/&lt;id&gt;/detail</code> and renders
   the drawer contents (identity and attributes as well as history).</li>
 </ul>
+<h2 id="0310">0.31.0</h2>
+<h3 id="features_1">Features</h3>
+<ul>
+<li>Added the Moatio SCIM User extension schema with Moat-specific identity fields
+  and structured user attributes. SCIM users can now provide attributes as a
+  list of <code>Key</code>/<code>Values</code> entries.</li>
+<li>SCIM ServiceProviderConfig and ResourceTypes responses now include URLs
+  that respect the configured source-specific <code>url_prefix</code>.</li>
+<li>SCIM User and Group resources now support the source-owned <code>externalId</code>, which
+  is stored separately and returned unchanged. SCIM User GET responses are rebuilt
+  from normalized principal data, and a PUT to a missing User or Group creates it.</li>
+</ul>
+<h3 id="configuration-changes">Configuration Changes</h3>
+<ul>
+<li>The bundled SCIM schemas now live in <code>moat/src/apis/scim2/schema</code>, and the
+  default <code>api.scim.scim_schema_path</code> resolves to that package directory.</li>
+<li>The default <code>scim.principal_email_jsonpath</code> is now <code>$.email</code>.</li>
+</ul>
+<h3 id="breaking-changes_1">Breaking Changes</h3>
+<ul>
+<li>SCIM POST and PUT requests no longer control the resource <code>id</code>; Moat generates
+  and returns the ID. Clients should use <code>externalId</code> for their own identifier.</li>
+<li>SCIM payloads using the previous multi-valued <code>emails</code> field must provide a
+  single <code>email</code> string or configure <code>scim.principal_email_jsonpath</code> for their
+  payload shape. The default SCIM User schema now defines <code>email</code> instead of
+  <code>emails</code> and no longer defines <code>entitlements</code>.</li>
+<li>Deployments relying on the old default schema directory must use the new
+  bundled path or configure <code>api.scim.scim_schema_path</code> explicitly. The bundled
+  default schemas have moved from <code>moat/config</code> to
+  <code>moat/src/apis/scim2/schema</code>.</li>
+</ul>
 <h2 id="0210">0.21.0</h2>
 <h3 id="major-features">Major Features</h3>
 <ul>
 <li><strong>MySQL Support</strong>: Added MySQL as a backend database option alongside PostgreSQL. Users can now choose between PostgreSQL and MySQL based on their infrastructure requirements.</li>
 </ul>
-<h3 id="breaking-changes_1">Breaking Changes</h3>
+<h3 id="breaking-changes_2">Breaking Changes</h3>
 <ul>
 <li><strong>Database Schema Recreation Required</strong>: Due to significant changes in the database schema to support multiple database backends, <strong>all existing PostgreSQL databases must be recreated</strong>. Please backup your data before upgrading and follow the migration guide in the deployment documentation.</li>
 </ul>
-<h3 id="configuration-changes">Configuration Changes</h3>
+<h3 id="configuration-changes_1">Configuration Changes</h3>
 <ul>
 <li>New configuration files added:</li>
 <li><code>moat/config/config.docker.mysql.yaml</code> - MySQL Docker configuration</li>
