@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from adapters import SyncController
 from app_logger import Logger, get_logger
 from database import Database
 from events import EventLogger
@@ -67,12 +68,19 @@ class WorkflowRunner:
             "clean_up_bundles": self._clean_up_bundles,
             "clean_up_workflow_history": self._clean_up_workflow_history,
             "evaluate_policy": lambda: StepResult(result=PolicyEvaluator().evaluate()),
+            "sync_access": self._sync_access,
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
         self.workflows: dict = (
             self.config.workflows if self.config.workflows is not None else {}
         )
         self.validate()
+
+    def _sync_access(self, platform: str, dry_run: bool | None = None) -> StepResult:
+        result: str = SyncController(
+            database=self.database, event_logger=self.event_logger
+        ).sync(platform=platform, dry_run=dry_run)
+        return StepResult(result=result)
 
     def validate(self) -> None:
         # fail at startup rather than mid-run on a typo in config

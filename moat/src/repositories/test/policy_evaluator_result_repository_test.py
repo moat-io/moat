@@ -91,6 +91,61 @@ def test_get_all_with_search_and_pagination(database_empty: Database) -> None:
         ).delete(synchronize_session=False)
 
 
+def test_get_active_grants_by_platform_streams_only_active_platform_rows(
+    database_empty: Database,
+) -> None:
+    platform = "streaming-acl-test"
+    with database_empty.Session.begin() as session:
+        rows = [
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.b",
+                resource_fq_name="cat.sch.table",
+                platform=platform,
+                action="FilterTables",
+                active=True,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.table.col",
+                platform=platform,
+                action="SelectFromColumns",
+                active=True,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.other",
+                platform=platform,
+                action="FilterTables",
+                active=False,
+            ),
+            PolicyEvaluatorResultDbo(
+                principal_fq_name="user.a",
+                resource_fq_name="cat.sch.table",
+                platform="another-streaming-acl-test",
+                action="FilterTables",
+                active=True,
+            ),
+        ]
+        session.add_all(rows)
+
+    with database_empty.Session() as session:
+        grants = PolicyEvaluatorResultRepository.get_active_grants_by_platform(
+            session=session, platform=platform
+        )
+        assert iter(grants) is grants
+        assert list(grants) == [
+            ("user.a", "cat.sch.table.col", "SelectFromColumns"),
+            ("user.b", "cat.sch.table", "FilterTables"),
+        ]
+
+    with database_empty.Session.begin() as session:
+        session.query(PolicyEvaluatorResultDbo).filter(
+            PolicyEvaluatorResultDbo.platform.in_(
+                [platform, "another-streaming-acl-test"]
+            )
+        ).delete(synchronize_session=False)
+
+
 def test_merge_results_inserts_deactivates_and_reactivates(
     database_empty: Database,
 ) -> None:

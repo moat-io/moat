@@ -2,6 +2,8 @@
 
 Moat is designed to be extended in various ways to meet your specific needs.
 
+For outbound RBAC integrations, see [Access-control adapters](adapters.md).
+
 ## Custom Ingestion
 
 Moat allows you to create custom ingestion connectors to import data from various sources. This is done by creating subclasses of the `ConnectorBase` class.

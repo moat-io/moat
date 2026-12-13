@@ -51,6 +51,7 @@ Setting `workflow.workflows` replaces the defaults, so keep a `refresh_bundle` w
 | `clean_up_bundles` | deletes bundles past retention |
 | `clean_up_workflow_history` | deletes finished runs and their steps older than `workflow.history_retention_hours` (default 720, 30 days); queued and running runs are kept |
 | `evaluate_policy` | runs the policy evaluator on a private OPA serving the current bundle |
+| `sync_access` | reconciles the evaluated ACLs for a platform with its configured RBAC adapter (`args`: `platform`, optional `dry_run`) |
 
 `args` are passed as keyword arguments. To add a new action, add one entry to `WorkflowRunner.actions`.
 An action can raise `SkipWorkflow` to end the run as `skipped`, or return a `StepResult` with a

@@ -30,7 +30,7 @@ WORKFLOWS: dict = {
 @pytest.fixture
 def runner(database_empty: Database) -> Generator[WorkflowRunner, Any, None]:
     runner = WorkflowRunner(database=database_empty, event_logger=mock.Mock())
-    runner.actions = {"a": mock.Mock(), "b": mock.Mock()}
+    runner.actions.update({"a": mock.Mock(), "b": mock.Mock()})
     runner.workflows = WORKFLOWS
     runner.validate()
     # never reach a real broker from tests
@@ -73,6 +73,25 @@ def test_run_records_steps_in_order(runner: WorkflowRunner) -> None:
     assert (execution.workflow_name, execution.trigger_type, execution.status) == ("nightly", "cron", "success")
     assert execution.started_at and execution.completed_at
     assert steps == [("a", "success"), ("b", "success")]
+
+
+def test_sync_access_action_uses_runner_database_and_event_logger(
+    runner: WorkflowRunner,
+) -> None:
+    with mock.patch.object(workflow_runner_module, "SyncController") as controller_type:
+        controller_type.return_value.sync.return_value = (
+            "reporting_db: 2 access changes planned"
+        )
+
+        result = runner.actions["sync_access"](platform="reporting_db", dry_run=True)
+
+    controller_type.assert_called_once_with(
+        database=runner.database, event_logger=runner.event_logger
+    )
+    controller_type.return_value.sync.assert_called_once_with(
+        platform="reporting_db", dry_run=True
+    )
+    assert result == StepResult(result="reporting_db: 2 access changes planned")
 
 
 def test_run_stops_at_failing_step(runner: WorkflowRunner) -> None:

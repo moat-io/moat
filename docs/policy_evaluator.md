@@ -4,7 +4,10 @@ The policy evaluator materializes OPA's `FilterTables` decisions as a
 queryable snapshot of which principals can access which tables. The results are
 stored in the Moat PostgreSQL database in `policy_evaluator_results`; consumers
 can query this table instead of requesting the current set of grants from OPA.
-The snapshot is refreshed each time the evaluator runs.
+The snapshot is refreshed each time the evaluator runs. The evaluator writes
+table-level ACL rows only; it does not produce column-level ACL rows. A separate
+source must populate column ACL rows if an access-control adapter needs them;
+see [Access-control adapters](adapters.md).
 
 ## How it works
 
@@ -66,7 +69,7 @@ Moat database. Each row represents one principal/resource grant:
 | Column | Description |
 |---|---|
 | `principal_fq_name` | Fully qualified principal name. |
-| `resource_fq_name` | Fully qualified table resource name. |
+| `resource_fq_name` | Fully qualified table resource name (`catalog.schema.table`). |
 | `platform` | Platform evaluated, configured by `policy_evaluator.platform`. |
 | `action` | OPA operation evaluated (`FilterTables`). |
 | `bundle_e_tag` | ETag of the bundle that produced the row's last change. |
