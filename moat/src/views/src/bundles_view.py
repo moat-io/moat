@@ -13,6 +13,8 @@ from flask_pydantic import validate
 from views.controllers import BundlesController
 from views.models import BreadcrumbsVm, TableQueryVm
 
+from .shell import render_view
+
 bp = Blueprint("bundles", __name__, url_prefix="/bundles")
 
 DEFAULT_SORT_KEY: str = "record_updated_date"
@@ -23,12 +25,14 @@ SCOPE_ALL: str = "all"
 @bp.route("/", methods=["GET"])
 @validate()
 def index(query: TableQueryVm):
-    query.sort_key = query.sort_key or DEFAULT_SORT_KEY
+    if not query.sort_key:
+        # newest bundles first unless a column header asked otherwise
+        query.sort_key, query.sort_ascending = DEFAULT_SORT_KEY, False
     query.scope = (
         query.scope if query.scope in {SCOPE_PLATFORM, SCOPE_ALL} else SCOPE_ALL
     )
-    breadcrumbs: BreadcrumbsVm = BreadcrumbsVm(items=["Bundles"])
-    return render_template(
+    breadcrumbs: BreadcrumbsVm = BreadcrumbsVm(items=["Admin", "OPA Bundles"])
+    return render_view(
         "partials/bundles/bundles-search.html",
         query_state=query,
         breadcrumbs=breadcrumbs,
@@ -38,7 +42,9 @@ def index(query: TableQueryVm):
 @bp.route("/table", methods=["GET"])
 @validate()
 def bundles_table(query: TableQueryVm):
-    query.sort_key = query.sort_key or DEFAULT_SORT_KEY
+    if not query.sort_key:
+        # newest bundles first unless a column header asked otherwise
+        query.sort_key, query.sort_ascending = DEFAULT_SORT_KEY, False
     query.scope = (
         query.scope if query.scope in {SCOPE_PLATFORM, SCOPE_ALL} else SCOPE_ALL
     )
@@ -55,6 +61,7 @@ def bundles_table(query: TableQueryVm):
             bundle_count, bundles = BundlesController.get_all_bundles_paginated(
                 session=session,
                 sort_col_name=query.sort_key,
+                sort_ascending=query.sort_ascending,
                 page_number=query.page_number,
                 page_size=query.page_size,
                 search_term=query.search_term,

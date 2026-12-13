@@ -42,9 +42,33 @@ in the URL so the view can be refreshed or shared.
 
 ## Policies View
 
+Lists the Rego policy files the bundle generator reads. The search box matches the
+policy name and file path, the name column sorts in either direction, and the list is
+paged like the other tables. **Detail** opens the policy, read-only, in the drawer.
+
 ![Policies List](images/ui-policies-list.png)
 
 ![Policies Detail](images/ui-policies-detail.png)
+
+## Workflows View
+
+The **Workflows** view, under **Admin**, shows the run history of the configured
+[workflows](workflow.md).
+
+* **Workflow graph and definitions** is collapsed by default and remembers whether you
+  left it open. The graph shows how triggers and workflows start each other, each
+  workflow coloured by its last run; the table lists each workflow's trigger, steps and
+  last run.
+* **Runs** are listed newest first. Click a run (or press Enter on its number) to
+  expand its steps; the steps are reloaded every time a run is expanded.
+* The runs table refreshes itself: every 5 seconds while a run on screen is queued or
+  running, otherwise every 30 seconds. Expanded runs and the scroll position are kept.
+* Filter by the status toggles (Queued, Running, Success, Skipped, Failure) or search by
+  workflow, status, trigger or run id (`#42`). Clicking a workflow name or graph box, a
+  status badge, or a `← #42` link (the run that queued this one) applies the matching
+  filter.
+* Status colours: success green, failure red, running blue, queued yellow, skipped grey.
+  Long errors are clipped to two lines; the full text is in the expanded run.
 
 ## Advanced Filtering
 
@@ -120,7 +144,9 @@ swaps in just the table. Both paths end up in the same state.
 
 ### Rows per page and density
 
-The table footer carries a rows-per-page selector (10 / 20 / 50 / 100) and a density
+The table footer is pinned to the bottom of the window, above the page footer, so the
+row count and Previous / Next are always in view. It carries a rows-per-page selector
+(10 / 20 / 50 / 100) and a density
 toggle that switches between comfortable and compact rows. Density is remembered in
 the browser, so it persists across views and sessions; rows per page is part of the
 URL state.

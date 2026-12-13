@@ -20,6 +20,21 @@
 - **Benchmark script**: `moat/src/_scripts/benchmark_policy_snapshots.py` times merges,
   history, diff, rollback and gc at scale, with `--trace` for slow statements and
   `--pg-set` for Postgres settings.
+- **Workflows page**: the runs table refreshes itself (every 5s while a run on screen
+  is queued or running, otherwise every 30s) without adding browser history or losing
+  scroll position or expanded rows. Expanding a run reloads its steps each time. Runs can
+  be filtered by status toggles, and searched by `#id`; clicking a workflow name or graph
+  box, a status badge, or `← #id` filters the runs to match. The graph and definitions
+  fold into a collapsible section (remembered per browser), the runs table has a sticky
+  header, long errors are clipped to two lines with the full text in the expanded row,
+  and the graph is readable in dark mode.
+- **Pagination always visible**: the "Showing x - y of n" bar and the page footer
+  (copyright, environment and versions) are pinned to the bottom of the window on every
+  table, including ETag Comparison.
+- **Policies view** gains search (name and path), sortable names, pagination with a
+  rows-per-page selector, and loading placeholders.
+- **Sidebar** links are real URLs (middle-click opens a new tab), update the address bar,
+  and highlight the current view. Each view sets the browser tab title.
 
 ### Performance
 
@@ -37,6 +52,20 @@
   overlapping a workflow evaluation could insert duplicate rows. Evaluations, rollbacks
   and gc now lock their platform's row in `policy_evaluator_state`, and grants have a
   unique key.
+- **UI**: refreshing or bookmarking Policies or Bundles returned an unstyled fragment;
+  Policies search did nothing; the policy viewer was editable and sent the whole policy
+  in a response header (a 502 risk for large policies); Bundles column sorting returned
+  404; the density toggle only resized table headers; column counts and empty-state
+  widths were off on Bundles, Policies, ACLs and Resources; "Clear filters" and the
+  search clear button each fired two racing requests; the code editor ignored the theme
+  toggle; the success toast never reappeared once dismissed; and workflow runs could not
+  be expanded from the keyboard.
+- **UI accessibility**: footer contrast in dark mode, labels for the theme toggle and
+  sort controls, `aria-sort` on sorted columns, a working breadcrumb Home link, and
+  "Loading…" in the detail drawer instead of the previous row's content.
+- **Workflows**: a skipped run is shown in neutral grey (only failures are red), "Last
+  run" uses the start time like the runs table, and the empty state no longer says runs
+  are "ingested".
 
 ### Configuration Changes
 
@@ -49,6 +78,10 @@
 ### Dependencies
 
 - Added `pyroaring==1.0.3` for the snapshot bitmaps.
+- Removed the `moment` npm package; timestamps are formatted with the browser's `Intl`
+  APIs in one format (`YYYY-MM-DD HH:mm:ss +HH:MM`), ACLs included.
+- The UI no longer loads Inter from Google Fonts, so it works without internet access.
+  It falls back to the system font unless Inter is installed locally.
 
 ### Breaking Changes
 
@@ -62,6 +95,11 @@
 - **ACL view**: the Access column is removed, as every listed grant is current.
 - `policy_evaluator_results.id` is no longer generated: it is the grant's id in
   `policy_evaluator_grants`.
+- **Bundles view**: the first column is now labelled **Updated** (it always showed the
+  last-updated date) and sorts in both directions; the default order is still newest
+  first and now appears as `sort_ascending=false` in the URL.
+- **UI templates removed**: unused `principals-table-tags-modal.html`,
+  `policy-detail.html`, `table-detail-modal.html`, `scripts.html` and `js/constants.js`.
 
 ### Upgrade Notes
 

@@ -21,6 +21,7 @@ FILTER_FIELD_NAMES: list[str] = [
     "platform",
     "object_type",
     "active",
+    "status",
 ]
 
 
@@ -111,6 +112,7 @@ class TableQueryVm(BaseModel):
         count += len(self.source_type or [])
         count += len(self.platform or [])
         count += len(self.object_type or [])
+        count += len(self.status or [])
         if self.active_filter is not None:
             count += 1
         return count
@@ -226,4 +228,5 @@ class TableQueryVm(BaseModel):
     source_type: list[str] = Field(default=None)
     platform: list[str] = Field(default=None)
     object_type: list[str] = Field(default=None)
+    status: list[str] = Field(default=None)
     active: str = Field(default=ACTIVE_ANY)

@@ -50,7 +50,7 @@
 
 {% set first = query.page_number * query.page_size %}
 {% set last = [first + query.page_size, comparison.record_count] | min %}
-<div class="flex items-center justify-between p-4 border-t border-gray-200 dark:border-gray-700">
+<div class="fixed bottom-10 left-0 right-0 z-20 flex items-center justify-between p-4 bg-white border-t border-gray-200 lg:left-64 dark:bg-gray-800 dark:border-gray-700">
     <span class="text-sm text-gray-500 dark:text-gray-400">
         {% if comparison.record_count %}
         Showing <span class="font-semibold text-gray-900 dark:text-white">{{ first + 1 }} - {{ last }}</span>

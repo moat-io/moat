@@ -45,13 +45,18 @@ class WorkflowsController:
 
     @staticmethod
     def get_executions_paginated(
-        session, page_number: int, page_size: int, search_term: str
+        session,
+        page_number: int,
+        page_size: int,
+        search_term: str,
+        statuses: list[str] | None = None,
     ) -> tuple[int, list[dict]]:
         total_count, executions = WorkflowExecutionRepository.get_executions_paginated(
             session=session,
             page_number=page_number,
             page_size=page_size,
             search_term=search_term,
+            statuses=statuses,
         )
         return total_count, [
             {

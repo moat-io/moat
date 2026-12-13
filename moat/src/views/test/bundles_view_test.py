@@ -20,7 +20,7 @@ def test_bundles_table_pushes_view_state(
         "search_term": ["trino"],
         "scope": ["platform"],
         "sort_key": ["record_updated_date"],
-        "sort_ascending": ["true"],
+        "sort_ascending": ["false"],
         "page_number": ["1"],
         "page_size": ["10"],
     }
@@ -51,3 +51,13 @@ def test_bundle_download(flask_test_client: FlaskClient, database_empty: Databas
         == "attachment; filename=553ae7da92f5505a92bbb8c9d47be76ab9f65bc2.tar.gz"
     )
     assert response.data == b"fake tarball"
+
+
+def test_bundles_index_without_htmx_returns_the_page_shell(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    response = flask_test_client.get("/bundles/?scope=platform")
+
+    body = response.get_data(as_text=True)
+    assert "<!doctype html>" in body
+    assert 'hx-get="/bundles/?scope=platform"' in body

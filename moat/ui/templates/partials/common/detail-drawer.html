@@ -40,6 +40,7 @@
 {% macro drawer_trigger(drawer_id, url) -%}
 hx-get="{{ url }}"
 hx-target="#{{ drawer_id }}-content"
+hx-on::before-request="document.getElementById('{{ drawer_id }}-content').textContent = 'Loading…'"
 hx-indicator="#page-progress"
 data-drawer-target="{{ drawer_id }}"
 data-drawer-show="{{ drawer_id }}"

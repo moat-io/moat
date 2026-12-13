@@ -12,22 +12,29 @@
         {% for edge in graph.edges %}
         <path d="{{ edge.path }}" fill="none" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#workflow-arrow)"/>
         {% if edge.label %}
-        <text x="{{ edge.label_x }}" y="{{ edge.label_y }}" text-anchor="middle" font-size="11" fill="#6b7280">{{ edge.label }}</text>
+        <text x="{{ edge.label_x }}" y="{{ edge.label_y }}" text-anchor="middle" font-size="11" fill="#6b7280" class="dark:fill-gray-400">{{ edge.label }}</text>
         {% endif %}
         {% endfor %}
         {% for node in graph.nodes %}
-        <g transform="translate({{ node.x }},{{ node.y }})">
+        {# workflow boxes filter the runs below to that workflow #}
+        <g transform="translate({{ node.x }},{{ node.y }})"
+           {% if node.kind == "workflow" %}data-moat-search-for="workflows" data-term="{{ node.id }}" class="cursor-pointer"{% endif %}>
             <title>{{ node.label }}{% if node.detail %}: {{ node.detail }}{% endif %}{% if node.status %} (last run {{ node.status }}){% endif %}</title>
             {% if node.kind == "workflow" %}
             <rect width="{{ node.width }}" height="{{ node.height }}" rx="8"
-                  fill="{{ fills.get(node.status, '#ffffff') }}" stroke="{{ strokes.get(node.status, '#9ca3af') }}" stroke-width="1.5"/>
-            <text x="12" y="23" font-size="14" font-weight="600" fill="#111827">{{ node.label | truncate(22, True, "…") }}</text>
-            <text x="12" y="43" font-size="11" fill="#4b5563" font-family="ui-monospace, monospace">{{ node.detail | truncate(28, True, "…") }}</text>
+                  fill="{{ fills.get(node.status, '#ffffff') }}" stroke="{{ strokes.get(node.status, '#9ca3af') }}" stroke-width="1.5"
+                  {% if node.status not in fills %}class="dark:fill-gray-700"{% endif %}/>
+            {# never-run boxes go dark in dark mode, so their text has to go light #}
+            {% set light_text = 'class="dark:fill-gray-100"' if node.status not in fills else '' %}
+            <text x="12" y="23" font-size="14" font-weight="600" fill="#111827" {{ light_text | safe }}>{{ node.label | truncate(22, True, "…") }}</text>
+            <text x="12" y="43" font-size="11" fill="#4b5563" font-family="ui-monospace, monospace" {{ light_text | safe }}>{{ node.detail | truncate(28, True, "…") }}</text>
             {% else %}
             <rect width="{{ node.width }}" height="{{ node.height }}" rx="{{ node.height // 2 }}"
                   fill="{{ '#ede9fe' if node.kind == 'event' else '#f9fafb' }}" stroke="{{ '#7c3aed' if node.kind == 'event' else '#d1d5db' }}"
-                  stroke-dasharray="{{ '' if node.kind == 'event' else '4 3' }}"/>
-            <text x="{{ node.width // 2 }}" y="22" text-anchor="middle" font-size="12" fill="#374151" font-family="ui-monospace, monospace">{{ node.label | truncate(22, True, "…") }}</text>
+                  stroke-dasharray="{{ '' if node.kind == 'event' else '4 3' }}"
+                  {% if node.kind != 'event' %}class="dark:fill-gray-700 dark:stroke-gray-500"{% endif %}/>
+            <text x="{{ node.width // 2 }}" y="22" text-anchor="middle" font-size="12" fill="#374151" font-family="ui-monospace, monospace"
+                  {% if node.kind != 'event' %}class="dark:fill-gray-200"{% endif %}>{{ node.label | truncate(22, True, "…") }}</text>
             {% endif %}
         </g>
         {% endfor %}

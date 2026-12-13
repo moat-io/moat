@@ -1,4 +1,5 @@
 {% from "partials/common/search-box.html" import search_box %}
+{% from "partials/common/filter-panel.html" import filter_scripts %}
 {% from "partials/workflows/status-badge.html" import status_badge %}
 <div class="p-4 bg-white block sm:flex items-center justify-between border-b border-gray-200 lg:mt-1.5 dark:bg-gray-800 dark:border-gray-700">
     <div class="w-full mb-1">
@@ -6,47 +7,82 @@
             {% include "partials/common/breadcrumbs.html" %}
             <h1 class="text-xl font-semibold text-gray-900 sm:text-2xl dark:text-white">Workflows</h1>
         </div>
-        {% if graph.nodes %}
-        {% include "partials/workflows/workflow-graph.html" %}
-        {% endif %}
-        <div class="mb-4 overflow-x-auto">
-            <table class="min-w-full text-sm text-left text-gray-500 dark:text-gray-400">
-                <thead class="text-xs text-gray-500 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400">
-                <tr>
-                    <th class="p-3">Workflow</th>
-                    <th class="p-3">Trigger</th>
-                    <th class="p-3">Steps</th>
-                    <th class="p-3">Last run</th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                {% for definition in definitions %}
-                <tr>
-                    <td class="p-3 font-semibold text-gray-900 dark:text-white">{{ definition.name }}</td>
-                    <td class="p-3 font-mono">{{ definition.trigger }}</td>
-                    <td class="p-3 font-mono">{{ definition.steps | join(" → ") }}</td>
-                    <td class="p-3">
-                        {% if definition.latest %}
-                        {{ status_badge(definition.latest.status) }}
-                        {% if definition.latest.created_at %}
-                        <span class="timeago ml-2" data-time="{{ definition.latest.created_at.isoformat() }}"></span>
-                        {% endif %}
-                        {% else %}
-                        never
-                        {% endif %}
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td class="p-3" colspan="4">No workflows configured</td></tr>
+        {# collapsed by default so the runs stay above the fold; the open state is remembered per browser #}
+        <details id="workflows-overview" data-moat-remember class="mb-4 group">
+            <summary class="inline-flex items-center gap-1 mb-3 text-sm font-medium text-gray-700 cursor-pointer select-none hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
+                <svg class="w-4 h-4 transition-transform group-open:rotate-90" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 5 7 7-7 7"/>
+                </svg>
+                Workflow graph and definitions ({{ definitions | length }})
+            </summary>
+            {% if graph.nodes %}
+            {% include "partials/workflows/workflow-graph.html" %}
+            {% endif %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                    <thead class="text-xs text-gray-500 uppercase bg-gray-100 dark:bg-gray-700 dark:text-gray-400">
+                    <tr>
+                        <th scope="col" class="p-3">Workflow</th>
+                        <th scope="col" class="p-3">Trigger</th>
+                        <th scope="col" class="p-3">Steps</th>
+                        <th scope="col" class="p-3">Last run</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {% for definition in definitions %}
+                    <tr>
+                        <td class="p-3">
+                            <button type="button"
+                                    data-moat-search-for="workflows"
+                                    data-term="{{ definition.name }}"
+                                    title="Show runs of {{ definition.name }}"
+                                    class="font-semibold text-gray-900 hover:underline dark:text-white">{{ definition.name }}</button>
+                        </td>
+                        <td class="p-3 font-mono">{{ definition.trigger }}</td>
+                        <td class="p-3 font-mono">{{ definition.steps | join(" → ") }}</td>
+                        <td class="p-3">
+                            {% if definition.latest %}
+                            {{ status_badge(definition.latest.status) }}
+                            {% set last_started = definition.latest.started_at or definition.latest.created_at %}
+                            {% if last_started %}
+                            <span class="timeago ml-2" data-time="{{ last_started.isoformat() }}"></span>
+                            {% endif %}
+                            {% else %}
+                            never
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td class="p-3" colspan="4">No workflows configured</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        <div class="flex flex-wrap items-center gap-4">
+            {{ search_box('workflows', 'Search runs by workflow, status, trigger or #id', query_state) }}
+            <form id="workflows-filter-form"
+                  onsubmit="return false;"
+                  hx-get="/workflows/table"
+                  hx-target="#workflows-table"
+                  hx-trigger="change, moat:filters-changed"
+                  hx-indicator="#workflows-table-body-wrapper, #page-progress"
+                  hx-include="#workflows-search, #app-state-page-size"
+                  class="flex flex-wrap items-center gap-2"
+                  aria-label="Filter runs by status">
+                {% for status in statuses %}
+                <label class="inline-flex items-center px-2.5 py-1 text-xs font-medium text-gray-700 border border-gray-300 rounded-full cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-300 has-[:checked]:bg-primary-100 has-[:checked]:border-primary-600 has-[:checked]:text-primary-800 dark:text-gray-300 dark:border-gray-600 dark:has-[:checked]:bg-primary-900 dark:has-[:checked]:text-primary-200">
+                    <input type="checkbox" name="status" value="{{ status }}" class="sr-only"
+                           {{ 'checked' if status in (query_state.status or []) }}>
+                    {{ status | capitalize }}
+                </label>
                 {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        <div class="flex items-center mb-4 sm:mb-0">
-            {{ search_box('workflows', 'Search runs by workflow, status or trigger', query_state, '', False) }}
+            </form>
         </div>
     </div>
 </div>
 <div id="workflows-table">
     {% include 'partials/workflows/workflows-table.html' %}
 </div>
+{{ filter_scripts() }}
+<title>Workflows · Moat</title>

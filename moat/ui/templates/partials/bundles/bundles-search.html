@@ -16,7 +16,8 @@
                            value="platform"
                            hx-get="/bundles/table"
                            hx-target="#bundles-table"
-                           hx-include="#app-state-search-term, #app-state-sort-key"
+                           hx-indicator="#bundles-table-body-wrapper, #page-progress"
+                           hx-include="#app-state-search-term, #app-state-sort-key, #app-state-sort-ascending, #app-state-page-size"
                            hx-vals='js:{"scope": event.target.checked ? "platform" : "all"}'
                            hx-trigger="change"
                            {{ 'checked' if query_state.scope == 'platform' }}
@@ -30,3 +31,4 @@
 <div id="bundles-table">
     {% include 'partials/bundles/bundles-table.html' %}
 </div>
+<title>OPA Bundles · Moat</title>

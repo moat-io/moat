@@ -47,6 +47,21 @@ function syncAllSearchAffordances() {
     document.querySelectorAll('[data-moat-search]').forEach(syncSearchAffordances);
 }
 
+/* Empty-state "Clear filters": one request with both the search and the filters
+   cleared, rather than two racing ones. */
+function clearSearchAndFilters(prefix) {
+    const input = document.getElementById(prefix + '-search');
+    if (!document.getElementById(prefix + '-filter-form') || !window.moatClearFilters) {
+        window.moatClearSearch(prefix);
+        return;
+    }
+    if (input) {
+        input.value = '';
+        syncSearchAffordances(input);
+    }
+    window.moatClearFilters(prefix);
+}
+
 window.moatClearSearch = function moatClearSearch(prefix) {
     const input = document.getElementById(prefix + '-search');
     if (!input) {
@@ -77,8 +92,118 @@ applyDensity(localStorage.getItem(DENSITY_KEY));
 document.addEventListener('click', (event) => {
     if (event.target.closest('[data-moat-density-toggle]')) {
         toggleDensity();
+        return;
+    }
+
+    const clearSearch = event.target.closest('[data-moat-search-clear]');
+    if (clearSearch) {
+        window.moatClearSearch(clearSearch.dataset.moatSearchClear);
+        return;
+    }
+
+    const clearAll = event.target.closest('[data-moat-clear-all]');
+    if (clearAll) {
+        clearSearchAndFilters(clearAll.dataset.moatClearAll);
+        return;
+    }
+
+    // links into a view's search: a workflow name, a graph box, a "queued by #id"
+    const searchLink = event.target.closest('[data-moat-search-for]');
+    if (searchLink) {
+        searchFor(searchLink.dataset.moatSearchFor, searchLink.dataset.term);
+        return;
+    }
+
+    // a status badge adds that status to the status toggles
+    const statusFilter = event.target.closest('[data-moat-status-filter]');
+    if (statusFilter) {
+        const box = document.querySelector('input[name="status"][value="' + CSS.escape(statusFilter.dataset.moatStatusFilter) + '"]');
+        if (box && !box.checked) {
+            box.checked = true;
+            box.dispatchEvent(new Event('change', {bubbles: true}));
+        }
+        return;
+    }
+
+    const toggleRow = event.target.closest('[data-moat-toggle]');
+    if (toggleRow) {
+        setRowExpanded(toggleRow, document.getElementById(toggleRow.dataset.moatToggle).classList.contains('hidden'));
     }
 });
+
+function searchFor(prefix, term) {
+    const input = document.getElementById(prefix + '-search');
+    if (!input) {
+        return;
+    }
+    input.value = term;
+    syncSearchAffordances(input);
+    input.dispatchEvent(new Event('search', {bubbles: true}));
+    input.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+
+/* Expandable rows (workflow runs). The detail row's content is reloaded on every
+   open, so a run still in flight shows its latest steps. Open rows are remembered
+   so a table refresh puts them back. */
+const expandedRows = new Set();
+
+function setRowExpanded(row, expanded) {
+    const detailId = row.dataset.moatToggle;
+    document.getElementById(detailId).classList.toggle('hidden', !expanded);
+    row.querySelectorAll('[aria-expanded]').forEach((el) => el.setAttribute('aria-expanded', String(expanded)));
+    if (expanded) {
+        expandedRows.add(detailId);
+        if (row.dataset.moatLoadUrl) {
+            window.htmx.ajax('GET', row.dataset.moatLoadUrl, {target: row.dataset.moatLoadTarget, swap: 'innerHTML'});
+        }
+    } else {
+        expandedRows.delete(detailId);
+    }
+}
+
+// only rows the swap re-rendered come back hidden; reopening those (and not the
+// ones already open) also keeps the steps load itself from re-triggering this
+document.body.addEventListener('htmx:afterSwap', () => {
+    expandedRows.forEach((detailId) => {
+        const row = document.querySelector('[data-moat-toggle="' + CSS.escape(detailId) + '"]');
+        if (!row) {
+            expandedRows.delete(detailId);
+        } else if (document.getElementById(detailId).classList.contains('hidden')) {
+            setRowExpanded(row, true);
+        }
+    });
+});
+
+/* Self-refreshing tables ([data-moat-poll]) keep the reader's scroll position. */
+let polledScrollTop = null;
+
+document.body.addEventListener('htmx:beforeSwap', (event) => {
+    const scroller = event.detail.target.querySelector('[data-moat-scroll]');
+    polledScrollTop = event.detail.requestConfig.elt.matches('[data-moat-poll]') && scroller ? scroller.scrollTop : null;
+});
+
+document.body.addEventListener('htmx:afterSwap', (event) => {
+    const scroller = event.detail.target.querySelector('[data-moat-scroll]');
+    if (polledScrollTop !== null && scroller) {
+        scroller.scrollTop = polledScrollTop;
+    }
+});
+
+/* <details data-moat-remember> keep their open state per browser. */
+function restoreDetails() {
+    document.querySelectorAll('details[data-moat-remember]').forEach((details) => {
+        details.open = localStorage.getItem('moat-open-' + details.id) === 'true';
+    });
+}
+
+// toggle does not bubble, so listen in the capture phase
+document.addEventListener('toggle', (event) => {
+    if (event.target.matches('details[data-moat-remember]')) {
+        localStorage.setItem('moat-open-' + event.target.id, String(event.target.open));
+    }
+}, true);
+
+document.body.addEventListener('htmx:afterSettle', restoreDetails);
 
 document.addEventListener('input', (event) => {
     if (event.target.matches('[data-moat-search]')) {

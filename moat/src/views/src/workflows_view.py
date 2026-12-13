@@ -1,4 +1,4 @@
-from flask import Blueprint, Response, g, make_response, render_template, url_for
+from flask import Blueprint, Response, g, make_response, render_template, request, url_for
 from flask_pydantic import validate
 
 from views.controllers import WorkflowsController, build_graph
@@ -7,6 +7,8 @@ from views.models import PAGE_SIZE_OPTIONS, BreadcrumbsVm, TableQueryVm
 from .shell import render_view
 
 bp = Blueprint("workflows", __name__, url_prefix="/workflows")
+
+STATUSES: list[str] = ["queued", "running", "success", "skipped", "failure"]
 
 
 @bp.route("/", methods=["GET"])
@@ -20,6 +22,7 @@ def index(query: TableQueryVm):
             graph=build_graph(definitions),
             query_state=query,
             breadcrumbs=BreadcrumbsVm(items=["Admin", "Workflows"]),
+            statuses=STATUSES,
             page_size_options=PAGE_SIZE_OPTIONS,
             initial_load=True,
         )
@@ -34,6 +37,7 @@ def workflows_table(query: TableQueryVm):
             page_number=query.page_number,
             page_size=query.page_size,
             search_term=query.search_term,
+            statuses=query.status,
         )
         query.record_count = execution_count
         response: Response = make_response(
@@ -42,10 +46,13 @@ def workflows_table(query: TableQueryVm):
                 executions=executions,
                 query_state=query,
                 page_size_options=PAGE_SIZE_OPTIONS,
+                statuses=STATUSES,
             )
         )
-    response.headers.set("HX-Trigger-After-Swap", "initialiseFlowbite")
-    response.headers.set("HX-Push-Url", query.view_url(url_for("workflows.index")))
+    # the table refreshes itself while runs are in flight; those polls must not
+    # add a browser history entry every few seconds
+    if request.headers.get("X-Moat-Poll") != "true":
+        response.headers.set("HX-Push-Url", query.view_url(url_for("workflows.index")))
     return response
 
 
