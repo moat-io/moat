@@ -1,7 +1,6 @@
 import sys
 
 import click
-from adapters import SyncController
 from database import Database
 from events import EventLogger
 from ingestor import IngestionController
@@ -81,18 +80,6 @@ def map_acl_roles():
 
 
 @cli.command()
-@click.option("--platform", required=True, help="Platform whose access state to sync")
-@click.option(
-    "--dry-run",
-    is_flag=True,
-    default=None,
-    help="Report planned changes without applying them",
-)
-def sync_access(platform: str, dry_run: bool | None):
-    click.echo(SyncController().sync(platform=platform, dry_run=dry_run))
-
-
-@cli.command()
 @click.option("--image", required=True, help="Moat image the CronJobs run, e.g. ghcr.io/moat-io/moat:0.21.0")
 @click.option("--namespace", default="moat")
 @click.option("--config-map", default="moat-api-config", help="ConfigMap holding config.yaml")
@@ -117,7 +104,6 @@ def render_workflow_cronjobs(
             enqueue=enqueue,
         )
     )
-
 
 if __name__ == "__main__":
     cli()

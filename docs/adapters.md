@@ -95,15 +95,30 @@ PostgreSQL's 63-byte identifier limit.
 
 ## Running a synchronization
 
-Run once from the CLI:
+Define a manually triggered workflow for the platform:
 
-```bash
-cli.py sync-access --platform reporting_db --dry-run
-cli.py sync-access --platform reporting_db
+```yaml
+workflow.workflows:
+  sync_reporting_db:
+    trigger: {type: manual}
+    steps:
+      - action: sync_access
+        args: {platform: reporting_db}
 ```
 
-`--dry-run` reports changes without applying them. Without that option, the
-configured `sync_controller.<platform>.dry_run` value is used.
+Defining `workflow.workflows` replaces the default workflows, so retain the
+normal bundle-refresh and cleanup workflows in the configuration as needed.
+
+Run it directly with:
+
+```bash
+python -m cli.src.cli run-workflow --name sync_reporting_db
+```
+
+The configured `sync_controller.reporting_db.dry_run` value controls whether
+changes are applied; it defaults to `false`. Set it to `true` to report planned
+changes only. The workflow action can also override this setting with an
+optional `dry_run` argument.
 
 Schedule `sync_access` after the process that populates the platform's ACL
 rows. Running `evaluate_policy` alone supplies table-level `FilterTables` rows;
