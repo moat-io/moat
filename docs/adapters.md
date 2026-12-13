@@ -129,11 +129,3 @@ added as members. The synchronizer ignores target roles and grants outside the
 configured Moat-owned prefix. It applies additions before removals and logs
 the outcome as an `access_sync` event; a failed apply raises so the next run
 can reconcile from actual target state.
-
-## Contract tests
-
-Moat provides `assert_adapter_contract` in
-`adapters.testing.adapter_contract` for plugin authors. It creates a role,
-applies one grant and membership, checks read-back and idempotence, and cleans
-up afterward. Run it only against a disposable test database and supply a
-principal and resource safe for the test adapter to modify.

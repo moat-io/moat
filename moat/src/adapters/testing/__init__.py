@@ -1,1 +1,0 @@
-from .adapter_contract import assert_adapter_contract
