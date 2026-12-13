@@ -1,8 +1,10 @@
 # Access-control adapters
 
-Moat can synchronize the ACL snapshot produced by the policy evaluator into an
-external RBAC system. The adapter contract is the foundation for database
-plugins; it does not include a built-in Postgres adapter.
+Moat's access-control synchronizer applies an existing ACL snapshot to an
+external RBAC system. It reads active `(principal, resource, action)` rows from
+`policy_evaluator_results`; it does not query OPA or evaluate policy. The
+adapter contract is the foundation for database plugins; it does not include a
+built-in Postgres adapter.
 
 The synchronizer groups principals that have identical effective access into
 one Moat-owned role, then reconciles roles, memberships, and grants in the
@@ -43,23 +45,27 @@ operations:
 The shared types are in `adapters.models`: `AccessState`, `Grant`,
 `Membership`, `Change`, `ChangeType`, and `ColumnMode`. A `Grant` contains a
 role, privilege, three-part resource, and optional column set (`None` means
-the whole resource). The synchronizer currently maps `FilterTables` to
-`SELECT`; evaluated column rows are represented as four-part resource names.
+the whole resource). The synchronizer maps `FilterTables` table rows to
+`SELECT`. Table ACL rows use `catalog.schema.table` resources; column ACL rows
+use `catalog.schema.table.column` resources and the `SelectFromColumns` action.
+The synchronizer consumes those rows but does not produce column ACLs, so a
+separate source must supply them when column-level enforcement is needed.
 
 ### Column-enforcement modes
 
 - `ColumnMode.GRANT`: the adapter can grant access to selected columns. Moat
-  withholds restricted or unevaluated ingested columns and asks the adapter
-  for the complete target column set to calculate the permitted set. Columns
-  not ingested by Moat are not considered restricted.
+  withholds ingested columns without an active `SelectFromColumns` ACL row and
+  asks the adapter for the complete target column set to calculate the
+  permitted set. Columns not ingested by Moat are not considered restricted.
 - `ColumnMode.NONE`: the adapter cannot enforce column restrictions. If any
   ingested column is withheld, Moat withholds the entire table grant rather
   than granting the table unrestricted.
 
-The policy evaluator's `policy_evaluator.evaluate_columns` option is disabled
-by default. Enable it for the target platform before syncing column-level
-entitlements; without evaluated column rows, ingested columns fail closed and
-are withheld.
+If no columns are ingested for a table, the synchronizer creates a table-wide
+grant. If columns are ingested, any column without an active
+`SelectFromColumns` row is withheld; if no ingested columns are allowed, no
+grant is created. The policy evaluator writes `FilterTables` rows only, so
+column ACL rows must be populated separately before synchronization.
 
 ### Adapter-specific settings
 
@@ -99,17 +105,9 @@ cli.py sync-access --platform reporting_db
 `--dry-run` reports changes without applying them. Without that option, the
 configured `sync_controller.<platform>.dry_run` value is used.
 
-The same action can be scheduled in a workflow after evaluation:
-
-```yaml
-workflow.workflows:
-  refresh_reporting_access:
-    trigger: {type: cron, cron: "0 3 * * *"}
-    steps:
-      - action: evaluate_policy
-      - action: sync_access
-        args: {platform: reporting_db}
-```
+Schedule `sync_access` after the process that populates the platform's ACL
+rows. Running `evaluate_policy` alone supplies table-level `FilterTables` rows;
+it does not supply the column-level rows required for column restrictions.
 
 Only principals that are active in Moat and reported by the target adapter are
 added as members. The synchronizer ignores target roles and grants outside the
