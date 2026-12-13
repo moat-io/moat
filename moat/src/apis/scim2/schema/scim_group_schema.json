@@ -1,7 +1,8 @@
 {
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
     "id": "urn:ietf:params:scim:schemas:core:2.0:Group",
     "name": "Group",
-    "description": "Group",
+    "description": "SCIM core Group resource",
     "attributes": [
         {
             "name": "id",
@@ -13,6 +14,17 @@
             "mutability": "readOnly",
             "returned": "always",
             "uniqueness": "server"
+        },
+        {
+            "name": "externalId",
+            "type": "string",
+            "multiValued": false,
+            "description": "A unique identifier for the resource as defined by the provisioning client",
+            "required": false,
+            "caseExact": true,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
         },
         {
             "name": "displayName",

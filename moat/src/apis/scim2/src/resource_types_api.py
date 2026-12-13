@@ -8,6 +8,7 @@ bp = Blueprint(
     __name__,
     url_prefix=api_config.url_prefix + "ResourceTypes",
 )
+scim_url_prefix = f"{api_config.scim_source}/" if api_config.scim_source else ""
 
 
 @bp.route("", methods=["GET"])
@@ -17,6 +18,7 @@ def get_resource_types():
 
     This endpoint returns information about the resource types supported by the SCIM service provider.
     """
+    logger.info("Listing SCIM ResourceTypes")
     resource_types = {
         "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
         "totalResults": 2,
@@ -25,12 +27,17 @@ def get_resource_types():
                 "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
                 "id": "User",
                 "name": "User",
-                "endpoint": "/Users",
+                "endpoint": f"{scim_url_prefix}/Users",
                 "description": "User Account",
                 "schema": "urn:ietf:params:scim:schemas:core:2.0:User",
-                "schemaExtensions": [],
+                "schemaExtensions": [
+                    {
+                        "schema": "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+                        "required": False,
+                    },
+                ],
                 "meta": {
-                    "location": "/ResourceTypes/User",
+                    "location": f"{scim_url_prefix}/ResourceTypes/User",
                     "resourceType": "ResourceType",
                     "created": "2023-01-01T00:00:00Z",
                     "lastModified": "2023-01-01T00:00:00Z",
@@ -41,12 +48,12 @@ def get_resource_types():
                 "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
                 "id": "Group",
                 "name": "Group",
-                "endpoint": "/Groups",
+                "endpoint": f"{scim_url_prefix}/Groups",
                 "description": "Group",
                 "schema": "urn:ietf:params:scim:schemas:core:2.0:Group",
                 "schemaExtensions": [],
                 "meta": {
-                    "location": "/ResourceTypes/Group",
+                    "location": f"{scim_url_prefix}/ResourceTypes/Group",
                     "resourceType": "ResourceType",
                     "created": "2023-01-01T00:00:00Z",
                     "lastModified": "2023-01-01T00:00:00Z",
@@ -55,6 +62,7 @@ def get_resource_types():
             },
         ],
     }
+    logger.debug("SCIM ResourceTypes response payload: %s", resource_types)
 
     response: Response = make_response(
         jsonify(resource_types),
@@ -70,22 +78,29 @@ def get_resource_type_user():
 
     This endpoint returns information about the User resource type.
     """
+    logger.info("Getting SCIM ResourceType id=User")
     resource_type = {
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
         "id": "User",
         "name": "User",
-        "endpoint": "/Users",
+        "endpoint": f"{scim_url_prefix}/Users",
         "description": "User Account",
         "schema": "urn:ietf:params:scim:schemas:core:2.0:User",
-        "schemaExtensions": [],
+        "schemaExtensions": [
+            {
+                "schema": "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+                "required": False,
+            },
+        ],
         "meta": {
-            "location": "/ResourceTypes/User",
+            "location": f"{scim_url_prefix}/ResourceTypes/User",
             "resourceType": "ResourceType",
             "created": "2023-01-01T00:00:00Z",
             "lastModified": "2023-01-01T00:00:00Z",
             "version": 'W/"1"',
         },
     }
+    logger.debug("SCIM ResourceType User response payload: %s", resource_type)
 
     response: Response = make_response(
         jsonify(resource_type),
@@ -101,22 +116,24 @@ def get_resource_type_group():
 
     This endpoint returns information about the Group resource type.
     """
+    logger.info("Getting SCIM ResourceType id=Group")
     resource_type = {
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
         "id": "Group",
         "name": "Group",
-        "endpoint": "/Groups",
+        "endpoint": f"{scim_url_prefix}/Groups",
         "description": "Group",
         "schema": "urn:ietf:params:scim:schemas:core:2.0:Group",
         "schemaExtensions": [],
         "meta": {
-            "location": "/ResourceTypes/Group",
+            "location": f"{scim_url_prefix}/ResourceTypes/Group",
             "resourceType": "ResourceType",
             "created": "2023-01-01T00:00:00Z",
             "lastModified": "2023-01-01T00:00:00Z",
             "version": 'W/"1"',
         },
     }
+    logger.debug("SCIM ResourceType Group response payload: %s", resource_type)
 
     response: Response = make_response(
         jsonify(resource_type),

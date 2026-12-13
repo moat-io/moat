@@ -1,0 +1,79 @@
+{
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
+    "id": "urn:ietf:params:scim:schemas:extension:moatio:2.0:User",
+    "name": "MoatioUser",
+    "description": "Moatio extension attributes for a SCIM User",
+    "attributes": [
+        {
+            "name": "attributes",
+            "type": "complex",
+            "multiValued": true,
+            "description": "Additional attributes associated with the user",
+            "required": false,
+            "subAttributes": [
+                {
+                    "name": "Key",
+                    "type": "string",
+                    "multiValued": false,
+                    "description": "Attribute name",
+                    "required": true,
+                    "caseExact": false,
+                    "mutability": "readWrite",
+                    "returned": "default",
+                    "uniqueness": "none"
+                },
+                {
+                    "name": "Values",
+                    "type": "string",
+                    "multiValued": true,
+                    "description": "Values for the attribute",
+                    "required": true,
+                    "caseExact": false,
+                    "mutability": "readWrite",
+                    "returned": "default",
+                    "uniqueness": "none"
+                }
+            ],
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
+        },
+        {
+            "name": "trinoUsername",
+            "type": "string",
+            "multiValued": false,
+            "description": "Username for the user's Trino account",
+            "required": false,
+            "caseExact": true,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
+        },
+        {
+            "name": "entraObjectId",
+            "type": "string",
+            "multiValued": false,
+            "description": "Microsoft Entra object ID for the user",
+            "required": false,
+            "caseExact": true,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
+        },
+        {
+            "name": "redshiftUsername",
+            "type": "string",
+            "multiValued": false,
+            "description": "Username for the user's Redshift account",
+            "required": false,
+            "caseExact": true,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none"
+        }
+    ],
+    "meta": {
+        "resourceType": "Schema",
+        "location": "/Schemas/urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
+    }
+}

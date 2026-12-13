@@ -17,6 +17,8 @@ def get_service_provider_config():
 
     This endpoint returns information about the SCIM service provider's configuration.
     """
+    logger.info("Getting SCIM ServiceProviderConfig")
+    scim_url_prefix = api_config.url_prefix.rstrip("/")
     service_provider_config = {
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"],
         "documentationUri": "http://example.com/documentation",
@@ -37,13 +39,16 @@ def get_service_provider_config():
             }
         ],
         "meta": {
-            "location": "/ServiceProviderConfig",
+            "location": f"{scim_url_prefix}/ServiceProviderConfig",
             "resourceType": "ServiceProviderConfig",
             "created": "2023-01-01T00:00:00Z",
             "lastModified": "2023-01-01T00:00:00Z",
             "version": 'W/"1"',
         },
     }
+    logger.debug(
+        "SCIM ServiceProviderConfig response payload: %s", service_provider_config
+    )
 
     response: Response = make_response(
         jsonify(service_provider_config),

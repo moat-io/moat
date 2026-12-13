@@ -42,7 +42,11 @@ then
     -e CONFIG_FILE_PATH=config/config.docker.yaml \
     --entrypoint python moat \
     -m cli.src.cli evaluate-policy
-elif [ $1 == 'scim' ]
+elif [ $1 == 'scim-test-client' ]
 then
   scim -u http://localhost:8000/api/scim/v2 --header "Authorization: Bearer scim-token" test --verbose
+elif [ $1 == 'scim-test' ]
+then
+  echo "Running SCIM 2.0 User API validation..."
+  python scripts/scim2_test.py
 fi

@@ -60,12 +60,30 @@ The version is stored in `<repo-root>/version.txt` and follows
 - Edit only the version value and include `version.txt` in the PR.
 - In the PR details, include the version change in the commit message.
 
-## 4. Validate and commit on the branch
+## 4. Update the release notes
+
+Before validating or committing, add a changelog entry to
+`docs/release_notes.md` for the version just chosen. Include that version number
+in the release-notes heading; do not leave the PR's entry only under an
+unversioned `Unreleased` heading.
+
+Summarize the user-visible changes accurately, including:
+
+- New features.
+- Configuration options or files added, removed, renamed, or whose behavior
+  changed.
+- Breaking changes and any action users must take.
+
+Use the existing release-notes structure and headings where applicable. Omit
+categories that have no changes, and do not claim changes that are not present
+in the PR.
+
+## 5. Validate and commit on the branch
 
 1. Run the relevant tests and checks for the change. For Python tests, follow
    the `run-python-tests` skill; for OPA tests, follow `run-opa-tests`.
-2. Review the final diff, including the version change, and check for
-   whitespace errors with `git diff --check`.
+2. Review the final diff, including the version and release-notes changes, and
+   check for whitespace errors with `git diff --check`.
 3. Create a meaningful conventional-style commit subject and concise body that
    accurately describe the included changes.
 4. Stage and commit only the intended PR files. Preserve unrelated staged or
@@ -78,7 +96,7 @@ The version is stored in `<repo-root>/version.txt` and follows
    Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
    ```
 
-## 5. Open the PR
+## 6. Open the PR
 
 Use the GitHub CLI (`gh`) to create a PR from the feature/bugfix branch to
 `main`. First check whether a PR already exists for the branch. Do not install
@@ -86,7 +104,12 @@ Use the GitHub CLI (`gh`) to create a PR from the feature/bugfix branch to
 blocker.
 
 Use a descriptive title and a body that summarizes the user-visible changes
-and lists the tests/checks actually run. For example:
+and lists the tests/checks actually run. The PR's `## Summary` must include the
+content of the versioned entry added to `docs/release_notes.md`, including its
+version number and applicable feature, configuration-change, and breaking-change
+details. Reuse that changelog wording directly where practical; do not replace it
+with a shorter summary that omits release-note details. Keep test results in a
+separate `## Tests` section. For example:
 
 ```bash
 gh pr create \
@@ -94,7 +117,15 @@ gh pr create \
   --head "$(git branch --show-current)" \
   --title "feat(scope): concise summary" \
   --body "## Summary
-- Describe the change.
+## <version>
+### Features
+- Copy the versioned changelog details.
+
+### Configuration Changes
+- Include this category only if present in the changelog.
+
+### Breaking Changes
+- Include this category only if present in the changelog.
 
 ## Tests
 - List checks actually run."

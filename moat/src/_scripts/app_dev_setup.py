@@ -16,7 +16,8 @@ create_db()
 
 SCIM_BASE_URL: str = "http://localhost:8000/api/scim/v2"
 SCIM_HEADERS: dict = {"Authorization": "Bearer scim-token"}
-CUSTOM_SCHEMA: str = "urn:ietf:params:scim:custom"
+MOATIO_SCHEMA: str = "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
+ENTERPRISE_SCHEMA: str = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
 
 
 def populate_users():
@@ -25,16 +26,25 @@ def populate_users():
             scim_user: dict = {
                 "schemas": [
                     "urn:ietf:params:scim:schemas:core:2.0:User",
-                    CUSTOM_SCHEMA,
+                    ENTERPRISE_SCHEMA,
+                    MOATIO_SCHEMA,
                 ],
                 "userName": principal.get("username"),
                 "name": {
                     "givenName": principal.get("first_name"),
                     "familyName": principal.get("last_name"),
                 },
-                "emails": [{"value": principal.get("email"), "primary": True}],
-                "entitlements": [{"value": e} for e in principal.get("entitlements")],
-                CUSTOM_SCHEMA: principal.get("attributes"),
+                "email": principal.get("email"),
+                ENTERPRISE_SCHEMA: {},
+                MOATIO_SCHEMA: {
+                    "attributes": [
+                        {
+                            "Key": key,
+                            "Values": value if isinstance(value, list) else [value],
+                        }
+                        for key, value in (principal.get("attributes") or {}).items()
+                    ]
+                },
                 "active": True,
             }
 

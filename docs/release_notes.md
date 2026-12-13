@@ -58,6 +58,38 @@
 - `GET /principals/<id>/history-modal` is now `GET /principals/<id>/detail` and renders
   the drawer contents (identity and attributes as well as history).
 
+## 0.31.0
+
+### Features
+
+- Added the Moatio SCIM User extension schema with Moat-specific identity fields
+  and structured user attributes. SCIM users can now provide attributes as a
+  list of `Key`/`Values` entries.
+- SCIM ServiceProviderConfig and ResourceTypes responses now include URLs
+  that respect the configured source-specific `url_prefix`.
+- SCIM User and Group resources now support the source-owned `externalId`, which
+  is stored separately and returned unchanged. SCIM User GET responses are rebuilt
+  from normalized principal data, and a PUT to a missing User or Group creates it.
+
+### Configuration Changes
+
+- The bundled SCIM schemas now live in `moat/src/apis/scim2/schema`, and the
+  default `api.scim.scim_schema_path` resolves to that package directory.
+- The default `scim.principal_email_jsonpath` is now `$.email`.
+
+### Breaking Changes
+
+- SCIM POST and PUT requests no longer control the resource `id`; Moat generates
+  and returns the ID. Clients should use `externalId` for their own identifier.
+- SCIM payloads using the previous multi-valued `emails` field must provide a
+  single `email` string or configure `scim.principal_email_jsonpath` for their
+  payload shape. The default SCIM User schema now defines `email` instead of
+  `emails` and no longer defines `entitlements`.
+- Deployments relying on the old default schema directory must use the new
+  bundled path or configure `api.scim.scim_schema_path` explicitly. The bundled
+  default schemas have moved from `moat/config` to
+  `moat/src/apis/scim2/schema`.
+
 ## 0.21.0
 
 ### Major Features

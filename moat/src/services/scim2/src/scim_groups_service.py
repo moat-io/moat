@@ -53,14 +53,24 @@ class ScimGroupsService(ScimServiceBase):
         )
 
     @staticmethod
-    def create_group(session, scim_payload: dict) -> dict:
+    def create_group(session, scim_payload: dict) -> PrincipalGroupDbo:
         principal_group: PrincipalGroupDbo = ScimGroupsService.update_group(
             scim_payload=scim_payload,
             principal_group=PrincipalGroupDbo(),
         )
         session.add(principal_group)
 
-        return scim_payload
+        return principal_group
+
+    @staticmethod
+    def to_scim_payload(principal_group: PrincipalGroupDbo) -> dict:
+        payload = dict(principal_group.scim_payload or {})
+        payload["id"] = principal_group.source_uid
+        if principal_group.external_id is None:
+            payload.pop("externalId", None)
+        else:
+            payload["externalId"] = principal_group.external_id
+        return payload
 
     @staticmethod
     def update_group(
@@ -74,6 +84,7 @@ class ScimGroupsService(ScimServiceBase):
         principal_group.source_uid = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.group_source_uid_jsonpath
         )
+        principal_group.external_id = scim_payload.get("externalId")
 
         members_raw: list[str] = (
             ScimServiceBase._get_jsonpath_attribute(

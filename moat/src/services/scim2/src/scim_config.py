@@ -7,7 +7,7 @@ class ScimConfig(AppConfigModelBase):
     principal_first_name_jsonpath: str = "$.name.givenName"
     principal_last_name_jsonpath: str = "$.name.familyName"
     principal_user_name_jsonpath: str = "$.userName"
-    principal_email_jsonpath: str = "$.emails[?(@.primary)].value"
+    principal_email_jsonpath: str = "$.email"
     principal_source_uid_jsonpath: str = "$.id"
     principal_active_jsonpath: str = "$.active"
 

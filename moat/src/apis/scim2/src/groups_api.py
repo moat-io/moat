@@ -20,6 +20,7 @@ def get_groups():
     # TODO validate these
     start_index: int = int(request.args.get("startIndex", 1))
     count: int = int(request.args.get("count", 10000))
+    logger.info("Listing SCIM Groups: startIndex=%s count=%s", start_index, count)
 
     with g.database.Session.begin() as session:
         group_count, principal_groups = ScimGroupsService.get_groups(
@@ -33,8 +34,23 @@ def get_groups():
             "totalResults": group_count,
             "startIndex": start_index,
             "itemsPerPage": count,
-            "Resources": [pg.scim_payload for pg in principal_groups],
+            "Resources": [
+                ScimGroupsService.to_scim_payload(pg) for pg in principal_groups
+            ],
         }
+        logger.debug("SCIM Group list response payload: %s", groups)
+        logger.info("Listed %s SCIM Groups", group_count)
+        g.event_logger.log_event(
+            asset="scim.group",
+            action="read",
+            context={
+                "operation": "list",
+                "start_index": start_index,
+                "count": count,
+                "total_results": group_count,
+                "status": 200,
+            },
+        )
 
         response: Response = make_response(
             jsonify(groups),
@@ -46,24 +62,39 @@ def get_groups():
 @bp.route("/<group_id>", methods=["GET"])
 @authenticate(api_config=api_config, scope=api_config.oauth2_read_scope)
 def get_group(group_id):
+    logger.info("Getting SCIM Group id=%s", group_id)
     with g.database.Session.begin() as session:
         principal_group: PrincipalGroupDbo = ScimGroupsService.get_group_by_id(
             session=session, source_uid=group_id
         )
         if not principal_group:
+            logger.info("SCIM Group not found id=%s", group_id)
+            error_payload = {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"Group with ID {group_id} not found",
+                "status": 404,
+            }
+            logger.debug("SCIM Group GET response payload: %s", error_payload)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="read",
+                context={"id": group_id, "status": 404},
+            )
             response: Response = make_response(
-                jsonify(
-                    {
-                        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-                        "detail": f"Group with ID {group_id} not found",
-                        "status": 404,
-                    }
-                ),
+                jsonify(error_payload),
             )
             response.status_code = 404
         else:
+            payload = ScimGroupsService.to_scim_payload(principal_group)
+            logger.debug("SCIM Group GET response payload: %s", payload)
+            logger.info("Retrieved SCIM Group id=%s", group_id)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="read",
+                context={"id": group_id, "status": 200},
+            )
             response: Response = make_response(
-                jsonify(principal_group.scim_payload),
+                jsonify(payload),
             )
     response.headers["Content-Type"] = "application/scim+json"
     return response
@@ -73,21 +104,31 @@ def get_group(group_id):
 @authenticate(api_config=api_config, scope=api_config.oauth2_write_scope)
 def create_group():
     scim_payload = request.json
-    source_uid = scim_payload.get(
-        "id", create_id()
-    )  # respect the source ID if present or create a new one
+    logger.info(
+        "Creating SCIM Group displayName=%s",
+        scim_payload.get("displayName") if scim_payload else None,
+    )
+    logger.debug("SCIM Group POST request payload: %s", scim_payload)
+    source_uid = create_id()
     scim_payload = scim_payload | {"id": source_uid}
 
     with g.database.Session.begin() as session:
         if ScimGroupsService.group_exists(session=session, source_uid=source_uid):
+            logger.warning("SCIM Group ID collision for generated id=%s", source_uid)
+            error_payload = {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"Group with ID {source_uid} already exists",
+                "status": 409,
+            }
+            logger.debug("SCIM Group POST response payload: %s", error_payload)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="create",
+                log="conflict",
+                context={"id": source_uid, "status": 409},
+            )
             response: Response = make_response(
-                jsonify(
-                    {
-                        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-                        "detail": f"Group with ID {source_uid} already exists",
-                        "status": 409,
-                    }
-                ),
+                jsonify(error_payload),
             )
             response.status_code = 409
 
@@ -97,6 +138,13 @@ def create_group():
                 scim_payload=scim_payload,
             )
             session.commit()
+            logger.info("Created SCIM Group id=%s", source_uid)
+            logger.debug("SCIM Group POST response payload: %s", scim_payload)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="create",
+                context={"id": source_uid, "status": 201},
+            )
             response: Response = make_response(jsonify(scim_payload), 201)
     response.headers["Content-Type"] = "application/scim+json"
     return response
@@ -110,33 +158,48 @@ def update_group(group_id):
 
     This endpoint updates an existing Group.
     """
-    source_uid = group_id
-    scim_payload = request.json | {"id": source_uid}
+    scim_payload = request.json
+    logger.info("Upserting SCIM Group at id=%s", group_id)
+    logger.debug("SCIM Group PUT request payload: %s", scim_payload)
 
     with g.database.Session.begin() as session:
         principal_group: PrincipalGroupDbo = ScimGroupsService.get_group_by_id(
             session=session, source_uid=group_id
         )
         if not principal_group:
-            response: Response = make_response(
-                jsonify(
-                    {
-                        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-                        "detail": f"Group with ID {group_id} not found",
-                        "status": 404,
-                    }
-                ),
+            source_uid = create_id()
+            scim_payload = scim_payload | {"id": source_uid}
+            ScimGroupsService.create_group(
+                session=session,
+                scim_payload=scim_payload,
             )
-            response.status_code = 404
+            response = make_response(jsonify(scim_payload), 201)
+            session.commit()
+            logger.info("Created SCIM Group by PUT id=%s", source_uid)
+            logger.debug("SCIM Group PUT-create response payload: %s", scim_payload)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="create",
+                context={"id": source_uid, "status": 201, "method": "PUT"},
+            )
         else:
+            source_uid = principal_group.source_uid
+            scim_payload = scim_payload | {"id": source_uid}
             ScimGroupsService.update_group(
                 scim_payload=scim_payload,
                 principal_group=principal_group,
             )
             response: Response = make_response(
-                jsonify(principal_group.scim_payload),
+                jsonify(ScimGroupsService.to_scim_payload(principal_group)),
             )
             session.commit()
+            logger.debug("SCIM Group PUT response payload: %s", response.get_json())
+            logger.info("Updated SCIM Group id=%s", source_uid)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="update",
+                context={"id": source_uid, "status": 200},
+            )
 
     response.headers["Content-Type"] = "application/scim+json"
     return response
@@ -150,27 +213,44 @@ def delete_group(group_id):
 
     This endpoint deletes a Group.
     """
+    logger.info("Deleting SCIM Group id=%s", group_id)
     with g.database.Session.begin() as session:
         principal_group: PrincipalGroupDbo = ScimGroupsService.get_group_by_id(
             session=session, source_uid=group_id
         )
         if not principal_group:
+            logger.info("Cannot delete missing SCIM Group id=%s", group_id)
+            error_payload = {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"Group with ID {group_id} not found",
+                "status": 404,
+            }
+            logger.debug("SCIM Group DELETE response payload: %s", error_payload)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="delete",
+                context={"id": group_id, "status": 404},
+            )
             response: Response = make_response(
-                jsonify(
-                    {
-                        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-                        "detail": f"Group with ID {group_id} not found",
-                        "status": 404,
-                    }
-                ),
+                jsonify(error_payload),
             )
             response.status_code = 404
         else:
+            logger.debug(
+                "SCIM Group DELETE resource payload: %s",
+                ScimGroupsService.to_scim_payload(principal_group),
+            )
             response: Response = make_response(
                 jsonify(principal_group.scim_payload), 204
             )
             session.delete(principal_group)
             session.commit()
+            logger.info("Deleted SCIM Group id=%s", group_id)
+            g.event_logger.log_event(
+                asset="scim.group",
+                action="delete",
+                context={"id": group_id, "status": 204},
+            )
 
     response.headers["Content-Type"] = "application/scim+json"
     return response
