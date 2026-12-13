@@ -1425,6 +1425,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#policy_evaluatorpostgres_enable_nestloop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        policy_evaluator.postgres_enable_nestloop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy_evaluatorsnapshot_retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        policy_evaluator.snapshot_retention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#policy_evaluatorspecial_users" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2291,6 +2313,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#policy_evaluatorpostgres_enable_nestloop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        policy_evaluator.postgres_enable_nestloop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy_evaluatorsnapshot_retention" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        policy_evaluator.snapshot_retention
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#policy_evaluatorspecial_users" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2884,6 +2928,27 @@ OPA serving Trino room for its own requests.</p>
 <li>Example: <code>trino</code></li>
 </ul>
 <p>The platform whose resources are evaluated by the policy evaluator.</p>
+<h2 id="policy_evaluatorpostgres_enable_nestloop"><code>policy_evaluator.postgres_enable_nestloop</code></h2>
+<ul>
+<li>Type: <code>boolean</code></li>
+<li>Default: <code>true</code></li>
+<li>Example: <code>"false"</code></li>
+</ul>
+<p>PostgreSQL only; MySQL ignores it. <code>false</code> runs <code>SET LOCAL enable_nestloop = off</code>
+in the transactions that merge an evaluation's results and that roll back or
+promote a snapshot, so the planner uses hash or merge joins there. The setting
+ends with each transaction and never applies to <code>policy-snapshots gc</code>, where
+nested loops are the fast plan. Benchmarks on the performance dataset found no
+gain from turning it off (see <a href="../../policy_evaluator/#performance">Policy Evaluator</a>);
+use it when a Postgres instance picks nested loops for the merge.</p>
+<h2 id="policy_evaluatorsnapshot_retention"><code>policy_evaluator.snapshot_retention</code></h2>
+<ul>
+<li>Type: <code>integer</code></li>
+<li>Default: <code>20</code></li>
+<li>Example: <code>20</code></li>
+</ul>
+<p>How many of the latest evaluation snapshots <code>policy-snapshots gc</code> keeps for
+history, diffs and rollback. The active snapshot is always kept as well.</p>
 <h2 id="policy_evaluatorspecial_users"><code>policy_evaluator.special_users</code></h2>
 <ul>
 <li>Type: <code>string</code></li>

@@ -410,6 +410,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#snapshots-and-rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snapshots and rollback
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mapping-acls-to-generic-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1103,6 +1125,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#snapshots-and-rollback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snapshots and rollback
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mapping-acls-to-generic-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1230,18 +1274,20 @@ The snapshot is refreshed each time the evaluator runs.</p>
    member per profile, so it is strong but not a full proof.
 6. Copies each table profile's result to all of its tables, then each user
    profile's result to all of its users.
-7. Reconciles the allowed principal/table pairs with the database rows for the
-   configured platform and action:
-   - new grants are inserted;
-   - grants that become allowed again are reactivated;
-   - grants no longer allowed are soft-deleted by setting <code>active = false</code>.</p>
-<p>Inserted and changed rows record the bundle's <code>e_tag</code> and <code>policy_hash</code>.</p>
-<p>Rows are not physically deleted when a grant is revoked. Updates to existing
-rows refresh <code>record_updated_date</code>; <code>record_created_date</code> remains the time the
-grant was first recorded.</p>
+7. Stores the allowed principal/table pairs as a new snapshot (see
+   <a href="#snapshots-and-rollback">Snapshots and rollback</a>) and makes
+   <code>policy_evaluator_results</code> hold exactly those grants for the configured
+   platform and action:
+   - new grants are inserted, recording the bundle's <code>e_tag</code> and <code>policy_hash</code>;
+   - grants no longer allowed are deleted;
+   - unchanged grants are not written.</p>
+<p><code>policy_evaluator_results</code> holds only current grants. A revoked grant is
+deleted from it (with its role mapping) but stays in <code>policy_evaluator_grants</code>
+for history. A grant that returns gets its original id back, and a new
+<code>record_created_date</code>.</p>
 <h2 id="where-results-are-written">Where results are written</h2>
 <p>Results are written to the <code>policy_evaluator_results</code> table in the configured
-Moat database. Each row represents one principal/resource grant:</p>
+Moat database. Each row represents one current principal/resource grant:</p>
 <table>
 <thead>
 <tr>
@@ -1267,20 +1313,20 @@ Moat database. Each row represents one principal/resource grant:</p>
 <td>OPA operation evaluated (<code>FilterTables</code>).</td>
 </tr>
 <tr>
+<td><code>id</code></td>
+<td>The grant's id in <code>policy_evaluator_grants</code>.</td>
+</tr>
+<tr>
 <td><code>bundle_e_tag</code></td>
-<td>ETag of the bundle that produced the row's last change.</td>
+<td>ETag of the bundle that granted it.</td>
 </tr>
 <tr>
 <td><code>bundle_policy_hash</code></td>
 <td>Policy hash of that bundle.</td>
 </tr>
 <tr>
-<td><code>active</code></td>
-<td>Whether the grant is currently allowed; revoked grants are retained with <code>false</code>.</td>
-</tr>
-<tr>
 <td><code>record_created_date</code></td>
-<td>When the row was first created.</td>
+<td>When the grant became current.</td>
 </tr>
 <tr>
 <td><code>record_updated_date</code></td>
@@ -1296,11 +1342,99 @@ PostgreSQL trigram (<code>pg_trgm</code>) indexes on <code>principal_fq_name</co
 <pre><code class="language-sql">SELECT principal_fq_name, resource_fq_name
 FROM policy_evaluator_results
 WHERE platform = 'trino'
-  AND action = 'FilterTables'
-  AND active = true;
+  AND action = 'FilterTables';
 </code></pre>
+<h2 id="snapshots-and-rollback">Snapshots and rollback</h2>
+<p>Every evaluation stores the ids of the grants it allowed as a compressed
+Roaring bitmap in <code>policy_evaluator_snapshots</code>, in the same transaction as the
+results, so a failed run leaves no trace. <code>policy_evaluator_grants</code> keeps every
+grant a retained snapshot references, revoked ones included, so any retained
+snapshot can be read back in full and compared with any other.
+<code>policy_evaluator_state</code> records, per platform and action, the active and the
+latest snapshot. Its row is locked by evaluations, rollbacks and garbage
+collection, so they never run at the same time for one platform.</p>
+<pre><code class="language-bash">python -m cli.src.cli policy-snapshots list              # id, status, size, bundle, flags
+python -m cli.src.cli policy-snapshots diff 3 7          # added/removed/unchanged counts
+python -m cli.src.cli policy-snapshots diff 3 7 --details
+python -m cli.src.cli policy-snapshots rollback 3
+python -m cli.src.cli policy-snapshots promote
+python -m cli.src.cli policy-snapshots gc
+</code></pre>
+<ul>
+<li><code>rollback</code> makes a retained snapshot the current grants, writing only the
+  rows that differ, then remaps roles. It pins that snapshot: later evaluations
+  are still stored (and become the latest) but are not applied.</li>
+<li><code>promote</code> applies the latest snapshot and unpins.</li>
+<li><code>gc</code> expires all but the latest <code>policy_evaluator.snapshot_retention</code>
+  snapshots (never the active one), then deletes grants no retained snapshot
+  references, in batches of 1,000. If an evaluation stores a snapshot while it
+  runs, it stops; run it again.</li>
+</ul>
+<p>In the UI, <strong>Admin → ETag Comparison</strong> compares any two retained snapshots: it
+shows the added, removed and unchanged counts, and pages through the added or
+removed grants.</p>
+<p>The migration to this layout turns the current grants into each platform's
+first snapshot. Revoked rows move to <code>policy_evaluator_grants</code>; earlier history
+was never recorded and cannot be recovered.</p>
+<h2 id="performance">Performance</h2>
+<p><code>moat/src/_scripts/benchmark_policy_snapshots.py</code> merges synthetic evaluations
+shaped like the performance dataset (12,245 tables per user) and times history,
+diff, rollback, promote and gc:</p>
+<pre><code class="language-bash">CONFIG_FILE_PATH=&lt;config&gt; PYTHONPATH=moat/src \
+  python moat/src/_scripts/benchmark_policy_snapshots.py --grants 8000000 --runs 2
+</code></pre>
+<p><code>--trace</code> prints statements slower than a second, and <code>--pg-set NAME=VALUE</code>
+applies a Postgres setting to every connection.</p>
+<p>Measured with 8M grants per evaluation and 80% overlap between runs, on
+Postgres 16.2 with default settings (128 MB shared buffers) in a 4-CPU, 4 GB VM:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First evaluation (8M new grants)</td>
+<td>4.2 min</td>
+</tr>
+<tr>
+<td>Evaluation with 1.6M grants in and 1.6M out</td>
+<td>6.5-8 min</td>
+</tr>
+<tr>
+<td>Unchanged evaluation</td>
+<td>4.3-6.8 min</td>
+</tr>
+<tr>
+<td>Rollback / promote (1.6M grants each way)</td>
+<td>1.2-1.3 min</td>
+</tr>
+<tr>
+<td>Diff counts, snapshot list, a page of a diff</td>
+<td>under 0.1 s</td>
+</tr>
+<tr>
+<td>gc of 1.6M unreferenced grants</td>
+<td>31 s</td>
+</tr>
+</tbody>
+</table>
+<p>A snapshot of 8M grants is 1.1-1.3 MB, and the Python process peaks at 3.3 GB.
+Inserting result rows costs the most, as it maintains the ACL search's trigram
+indexes. Doubling the grants from 4M to 8M makes an evaluation about 3.5 times
+slower, because the tables outgrow the 128 MB buffer cache; more
+<code>shared_buffers</code> and memory help most. Before this layout, the second 1M-grant
+evaluation did not finish in 20 minutes.</p>
+<p>Every slow statement already uses a hash or merge join, so
+<code>enable_nestloop = off</code> does not speed evaluations up (one ran 15% slower), and
+it makes gc take hours: each batch of 1,000 ids then scans all results instead
+of looking them up. Leave it on unless an instance's planner picks nested loops
+for the merge; <code>policy_evaluator.postgres_enable_nestloop: "false"</code> then turns
+them off for the merge, rollback and promote transactions only, never for gc.</p>
 <h2 id="mapping-acls-to-generic-roles">Mapping ACLs to generic roles</h2>
-<p><code>map-acl-roles</code> assigns each active ACL row to a generic role and stores the
+<p><code>map-acl-roles</code> assigns each ACL row to a generic role and stores the
 assignment in <code>roles</code>. The table has one row
 per ACL entry: <code>policy_evaluator_result_id</code> references the ACL row's existing
 primary key (<code>policy_evaluator_results.id</code>), and <code>role_id</code> identifies its
@@ -1310,9 +1444,9 @@ and resources into configured-size buckets. Every mapping in a bucket pair has
 at most the configured number of distinct users and resources. Role IDs are
 derived from the platform, action, and bucket positions; they are opaque and
 may change when ACL changes shift bucket boundaries or when limits change.
-Inactive and incomplete ACL rows are not assigned.</p>
+Incomplete ACL rows are not assigned.</p>
 <p>The mapper performs ranking, assignment, upsert, and cleanup in SQL; ACL rows
-are not loaded into Python. Each run recalculates assignments from active ACLs
+are not loaded into Python. Each run recalculates assignments from the ACLs
 in the database, but only inserts, changes, or removes mapping rows whose
 assignments differ. This favors correctness when grants are deactivated or
 changed while keeping the large data operation inside PostgreSQL. It does not
@@ -1376,7 +1510,9 @@ instead of 15,232,780</code>, which is (338 + 69) × (460 + 366) evaluated pairs
 <code>policy_evaluator.batch_size</code>, <code>policy_evaluator.platform</code>,
 <code>policy_evaluator.opa_batch_path</code>, <code>policy_evaluator.special_users</code>,
 <code>policy_evaluator.group_profiles</code>, <code>policy_evaluator.opa</code>,
-<code>policy_evaluator.max_workers</code>, <code>role_mapper.max_users_per_role</code> and
+<code>policy_evaluator.max_workers</code>, <code>policy_evaluator.postgres_enable_nestloop</code>,
+<code>policy_evaluator.snapshot_retention</code>,
+<code>role_mapper.max_users_per_role</code> and
 <code>role_mapper.max_resources_per_role</code>.</p>
 
 
