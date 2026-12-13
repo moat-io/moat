@@ -1,5 +1,80 @@
 # Release Notes
 
+## 0.31.0
+
+### Features
+
+- **Policy evaluator snapshots (ETag versioning)**: every evaluation stores the grants
+  its bundle allowed as a compressed Roaring bitmap in `policy_evaluator_snapshots`,
+  in the same transaction as the results, so a failed run leaves nothing behind. Any
+  retained snapshot can be read back in full and compared with any other. See
+  [Policy Evaluator](policy_evaluator.md#snapshots-and-rollback).
+- **`policy-snapshots` CLI**: `list`, `diff A B [--details]`, `rollback ID`, `promote`
+  and `gc`. Rollback writes only the rows that differ and pins the snapshot, so later
+  evaluations are stored but not applied until `promote`. Role mappings are refreshed
+  after both.
+- **Admin → ETag Comparison** (`/etags/`): pick any two retained snapshots, by bundle
+  ETag and date, to see the added, removed and unchanged grant counts and page through
+  the added or removed grants. Defaults to what the latest evaluation changed, and the
+  URL can be bookmarked.
+- **Benchmark script**: `moat/src/_scripts/benchmark_policy_snapshots.py` times merges,
+  history, diff, rollback and gc at scale, with `--trace` for slow statements and
+  `--pg-set` for Postgres settings.
+
+### Performance
+
+- An evaluation of the 8M-grant performance dataset now merges in 4-8 minutes on a
+  default-configured Postgres 16 in a 4 GB VM; before, a second 1M-grant evaluation did
+  not finish in 20 minutes. Unchanged grants are never rewritten, staged rows are
+  loaded in index order, and every temp table is indexed. See
+  [Policy Evaluator](policy_evaluator.md#performance).
+- Per-request OPA client logging (request payloads and responses) moved from `INFO` to
+  `DEBUG`, so a policy evaluation no longer writes a log line per batch request.
+
+### Fixes
+
+- **Duplicate results from overlapping evaluations**: an `evaluate-policy` CLI run
+  overlapping a workflow evaluation could insert duplicate rows. Evaluations, rollbacks
+  and gc now lock their platform's row in `policy_evaluator_state`, and grants have a
+  unique key.
+
+### Configuration Changes
+
+- `policy_evaluator.snapshot_retention` (default `20`): snapshots kept by
+  `policy-snapshots gc`, besides the active one.
+- `policy_evaluator.postgres_enable_nestloop` (default `true`): Postgres only; `false`
+  disables nested-loop joins for the merge, rollback and promote transactions. Leave it
+  on unless an instance picks nested loops for the merge; it makes gc much slower.
+
+### Dependencies
+
+- Added `pyroaring==1.0.3` for the snapshot bitmaps.
+
+### Breaking Changes
+
+- **`policy_evaluator_results` holds only current grants.** The `active` column is
+  gone; a revoked grant is deleted (with its role mapping) and kept in the new
+  `policy_evaluator_grants` table for history. A returning grant gets its original id
+  back and a new `record_created_date`. Queries filtering on `active = true` must drop
+  that condition.
+- **ACL API** (`GET /api/acls/v1`): revoked grants are no longer returned, `access` is
+  always `true`, and `sort_by=access` is no longer accepted (400).
+- **ACL view**: the Access column is removed, as every listed grant is current.
+- `policy_evaluator_results.id` is no longer generated: it is the grant's id in
+  `policy_evaluator_grants`.
+
+### Upgrade Notes
+
+- Migration `7ab53f5a1b04` copies every existing result row, revoked ones included,
+  into `policy_evaluator_grants` with the same id, so role mappings stay valid. It then
+  deletes revoked rows from `policy_evaluator_results` and turns the current grants into
+  each platform's first snapshot. Earlier history was never recorded and cannot be
+  recovered.
+- The migration fails if `policy_evaluator_results` holds the same
+  platform/action/principal/resource twice; remove duplicates first.
+- Verified on PostgreSQL. The MySQL path is implemented (LONGBLOB bitmaps, inline
+  temp-table keys, batched loads) but has not been run against MySQL yet.
+
 ## Unreleased
 
 ### Features
