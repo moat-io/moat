@@ -190,7 +190,7 @@ class OpaClient:
             return None
 
         logger.debug(
-            "OPA response: status code: %s Body: %s", response.status_code, response.text
+            f"OPA response: status code: {response.status_code} Body: {response.text}"
         )
         if response.status_code != 200:
             logger.exception(
