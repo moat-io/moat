@@ -105,23 +105,50 @@ def test_create_user(flask_test_client: FlaskClient, database_empty: Database):
 def test_create_user_with_confliction(
     flask_test_client: FlaskClient, database_empty: Database
 ):
+    external_id = "duplicate-external-id-test"
+    first_user = ALICE_USER_DATA | {
+        "externalId": external_id,
+        "userName": "external-id-conflict-test",
+        "name": {"givenName": "Conflict", "familyName": "Test"},
+        "email": "external-id-conflict-test@moat.io",
+    }
+    duplicate_user = first_user | {
+        "userName": "alice.cooper.duplicate",
+        "email": "alice.cooper.duplicate@moat.io",
+    }
+
     with patch(
         "apis.scim2.src.users_api.create_id",
-        return_value="12345678-1234-5678-1234-567812345678",
+        return_value="external-id-conflict-test-user",
     ):
-        response = flask_test_client.post(
+        create_response = flask_test_client.post(
             "/api/scim/v2/Users",
-            data=json.dumps({}),
+            data=json.dumps(first_user),
             content_type="application/json",
             headers={"Authorization": "Bearer scim-token"},
         )
-        assert response.status_code == 409
-        assert response.headers["Content-Type"] == "application/scim+json"
-        assert response.json == {
-            "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
-            "detail": "User with ID 12345678-1234-5678-1234-567812345678 already exists",
-            "status": 409,
-        }
+        assert create_response.status_code == 201
+        auth_headers = dict(create_response.request.headers)
+        try:
+            response = flask_test_client.post(
+                "/api/scim/v2/Users",
+                data=json.dumps(duplicate_user),
+                content_type="application/json",
+                headers=auth_headers,
+            )
+            assert response.status_code == 409
+            assert response.headers["Content-Type"] == "application/scim+json"
+            assert response.json == {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"User with externalId {external_id} already exists",
+                "status": 409,
+            }
+        finally:
+            delete_response = flask_test_client.delete(
+                f"/api/scim/v2/Users/{create_response.json['id']}",
+                headers=auth_headers,
+            )
+            assert delete_response.status_code == 204
 
 
 def test_get_users(flask_test_client: FlaskClient):
