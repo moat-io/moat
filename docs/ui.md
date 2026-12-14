@@ -61,8 +61,8 @@ The **Workflows** view, under **Admin**, shows the run history of the configured
   last run.
 * **Runs** are listed newest first. Click a run (or press Enter on its number) to
   expand its steps; the steps are reloaded every time a run is expanded.
-* The runs table refreshes itself: every 5 seconds while a run on screen is queued or
-  running, otherwise every 30 seconds. Expanded runs and the scroll position are kept.
+* The runs table refreshes itself every two minutes; **Refresh**, next to the status
+  filters, reloads it straight away. Expanded runs and the scroll position are kept.
 * Filter by the status toggles (Queued, Running, Success, Skipped, Failure) or search by
   workflow, status, trigger or run id (`#42`). Clicking a workflow name or graph box, a
   status badge, or a `← #42` link (the run that queued this one) applies the matching

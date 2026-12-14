@@ -172,5 +172,5 @@ def principal_detail(principal_id: int):
             )
         )
 
-    response.headers.set("HX-Trigger-After-Swap", "initialiseFlowbite")
+    # no Flowbite re-run: it would replace the open drawer, losing its backdrop and outside-click close
     return response

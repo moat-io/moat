@@ -2,15 +2,13 @@
 {% from "partials/common/table-footer-macro.html" import table_footer_macro %}
 {% from "partials/common/table-skeleton.html" import table_skeleton %}
 
-{# Refreshes the table on its own: every 5s while a run on screen is in flight, so
-   its status and steps move without a reload, otherwise every 30s to pick up new
-   runs. Polls skip the progress bar and the browser history. #}
-{% set in_flight = (executions or []) | selectattr('execution.status', 'in', ['queued', 'running']) | list %}
+{# Refreshes the table on its own every two minutes; the Refresh button above the
+   table does it on demand. Polls skip the progress bar and the browser history. #}
 {% if not initial_load %}
 <div data-moat-poll
      hx-get="/workflows/table"
      hx-target="#workflows-table"
-     hx-trigger="every {{ '5s' if in_flight else '30s' }}"
+     hx-trigger="every 120s"
      hx-include="#app-state-search-term, #app-state-page-size, #app-state-page-number, #workflows-filter-form"
      hx-headers='{"X-Moat-Poll": "true"}'></div>
 {% endif %}
