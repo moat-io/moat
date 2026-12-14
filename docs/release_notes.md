@@ -1,5 +1,12 @@
 # Release Notes
 
+## 0.33.1
+
+### Fixes
+
+- Existing principals and groups with a NULL `source_uid` are assigned a UUID by
+  a database migration.
+
 ## 0.33.0
 
 ### Features
