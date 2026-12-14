@@ -1,5 +1,23 @@
 # Release Notes
 
+## 0.34.0
+
+### Features
+
+- **Workflows page Refresh button**: reloads the runs table on demand, keeping the
+  search, status filters, page, scroll position and expanded runs.
+
+### Changes
+
+- The Workflows runs table now refreshes itself every two minutes. It used to refresh
+  every 5 seconds while a run was queued or running and every 30 seconds otherwise.
+
+### Fixes
+
+- **Principal detail drawer**: it now dims the page and closes on a click outside, like
+  the policy drawer. Loading the principal's details re-initialised Flowbite, which
+  replaced the open drawer and removed its backdrop.
+
 ## 0.33.1
 
 ### Fixes
