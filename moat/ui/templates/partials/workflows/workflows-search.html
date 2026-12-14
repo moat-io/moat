@@ -78,6 +78,21 @@
                 </label>
                 {% endfor %}
             </form>
+            {# same request as the timed refresh, so it keeps scroll position and expanded runs #}
+            <button type="button"
+                    data-moat-poll
+                    hx-get="/workflows/table"
+                    hx-target="#workflows-table"
+                    hx-indicator="#page-progress"
+                    hx-include="#app-state-search-term, #app-state-page-size, #app-state-page-number, #workflows-filter-form"
+                    hx-headers='{"X-Moat-Poll": "true"}'
+                    class="inline-flex items-center px-3 py-2 ml-auto text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 focus:ring-4 focus:ring-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-700">
+                <svg class="w-4 h-4 mr-2" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M17.651 7.65a7.131 7.131 0 0 0-12.68 3.15M18.001 4v4h-4m-7.652 8.35a7.13 7.13 0 0 0 12.68-3.15M6 20v-4h4"/>
+                </svg>
+                Refresh
+            </button>
         </div>
     </div>
 </div>

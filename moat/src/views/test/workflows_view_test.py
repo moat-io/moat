@@ -134,19 +134,20 @@ def test_table_filters_by_status_and_run_id(
     assert ">status_bad<" not in by_id
 
 
-def test_table_polls_fast_while_runs_are_in_flight_without_pushing_history(
+def test_table_refreshes_every_two_minutes_without_pushing_history(
     flask_test_client: FlaskClient, database_empty: Database
 ) -> None:
     idle = flask_test_client.get(
         "/workflows/table?search_term=poll_running", headers={"HX-Request": "true"}
     ).get_data(as_text=True)
-    assert 'hx-trigger="every 30s"' in idle
+    assert 'hx-trigger="every 120s"' in idle
     assert "No runs match these filters" in idle
 
+    # a run in flight no longer speeds the refresh up
     _add_run(database_empty, "poll_running", "running")
     polled = flask_test_client.get(
         "/workflows/table?search_term=poll_running",
         headers={"HX-Request": "true", "X-Moat-Poll": "true"},
     )
-    assert 'hx-trigger="every 5s"' in polled.get_data(as_text=True)
+    assert 'hx-trigger="every 120s"' in polled.get_data(as_text=True)
     assert "HX-Push-Url" not in polled.headers
