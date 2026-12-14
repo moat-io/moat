@@ -7,7 +7,7 @@ scim_config = ScimConfig.load()
 
 
 class ScimServiceBase:
-    SOURCE_TYPE = "scim"
+    SOURCE_TYPE = "SCIM"
 
     @staticmethod
     def _get_jsonpath_attribute(

@@ -19,21 +19,9 @@ class ScimGroupsService(ScimServiceBase):
         offset: int,
         count: int,
     ) -> Tuple[int, list[PrincipalGroupDbo]]:
-        """
-        Returns all groups which were defined by SCIM
-        We cant return others because they might be deleted by SCIM and we won't have the payload anyway
-        """
-        total_count: int = (
-            session.query(PrincipalGroupDbo)
-            .filter(PrincipalGroupDbo.source_type == ScimServiceBase.SOURCE_TYPE)
-            .count()
-        )
+        total_count: int = session.query(PrincipalGroupDbo).count()
         groups: list[PrincipalGroupDbo] = (
-            session.query(PrincipalGroupDbo)
-            .filter(PrincipalGroupDbo.source_type == ScimServiceBase.SOURCE_TYPE)
-            .offset(offset)
-            .limit(count)
-            .all()
+            session.query(PrincipalGroupDbo).offset(offset).limit(count).all()
         )
         return total_count, groups
 

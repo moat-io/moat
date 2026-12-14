@@ -1,5 +1,24 @@
 # Release Notes
 
+## 0.33.0
+
+### Features
+
+- SCIM User and Group list endpoints now include all stored principals and groups,
+  including records created by non-SCIM sources.
+
+### Configuration Changes
+
+- The default `scim.principal_attributes_jsonpath` now reads attributes from the
+  Moatio User extension schema, so Moatio attributes are extracted when this setting
+  is not explicitly configured.
+
+### Breaking Changes
+
+- SCIM User and Group listings are no longer limited to records created through SCIM.
+  Clients that expect only SCIM-managed resources should account for records from
+  other sources in list responses.
+
 ## 0.32.0
 
 ### Features

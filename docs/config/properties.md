@@ -67,6 +67,14 @@ does not depend on the application's working directory.
 
 Regular expression matched against schema filenames in `api.scim.scim_schema_path`.
 
+## `scim.principal_attributes_jsonpath`
+* Type: `string`
+* Default: `$.'urn:ietf:params:scim:schemas:extension:moatio:2.0:User'.attributes`
+* Example: `$.customAttributes`
+
+JSONPath used to extract User attributes into principal attributes. By default, this
+reads the `attributes` list from the Moatio User extension.
+
 ## `database.database`
 * Type: `string`
 * Default: `<none>`
