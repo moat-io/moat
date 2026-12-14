@@ -80,7 +80,7 @@ def test_create_group(flask_test_client: FlaskClient, database_empty: Database):
 
             assert principal_group.source_uid == "12345678-1234-5678-1234-567812345678"
             assert principal_group.external_id == "source-group-id"
-            assert principal_group.source_type == "scim"
+            assert principal_group.source_type == "SCIM"
             assert principal_group.scim_payload == scim_payload | {
                 "id": "12345678-1234-5678-1234-567812345678"
             }
@@ -147,7 +147,7 @@ def test_get_groups(flask_test_client: FlaskClient):
     }
 
 
-def test_get_groups_total_count_excludes_other_sources(
+def test_get_groups_includes_other_sources(
     flask_test_client: FlaskClient, database_empty: Database
 ):
     with database_empty.Session.begin() as session:
@@ -165,8 +165,12 @@ def test_get_groups_total_count_excludes_other_sources(
     )
 
     assert response.status_code == 200
-    assert response.json["totalResults"] == 1
-    assert len(response.json["Resources"]) == 1
+    assert response.json["totalResults"] == 2
+    assert len(response.json["Resources"]) == 2
+    assert {resource["id"] for resource in response.json["Resources"]} == {
+        "12345678-1234-5678-1234-567812345678",
+        "other-source-group",
+    }
 
 
 def test_get_group(flask_test_client: FlaskClient):
@@ -281,7 +285,7 @@ def test_update_group(flask_test_client: FlaskClient, database_empty: Database):
         ]
 
         assert principal_group.source_uid == "12345678-1234-5678-1234-567812345678"
-        assert principal_group.source_type == "scim"
+        assert principal_group.source_type == "SCIM"
         assert principal_group.scim_payload == scim_payload
 
 

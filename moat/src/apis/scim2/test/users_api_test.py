@@ -91,7 +91,7 @@ def test_create_user(flask_test_client: FlaskClient, database_empty: Database):
             assert principal.email == "alice.cooper@moat.io"
             assert principal.source_uid == "12345678-1234-5678-1234-567812345678"
             assert principal.external_id == "alice.cooper@source"
-            assert principal.source_type == "scim"
+            assert principal.source_type == "SCIM"
             assert principal.active is True
             assert [
                 (a.attribute_key, a.attribute_value) for a in principal.attributes
@@ -169,7 +169,7 @@ def test_get_users(flask_test_client: FlaskClient):
     }
 
 
-def test_get_users_total_count_excludes_other_sources(
+def test_get_users_includes_other_sources(
     flask_test_client: FlaskClient, database_empty: Database
 ):
     with database_empty.Session.begin() as session:
@@ -187,8 +187,12 @@ def test_get_users_total_count_excludes_other_sources(
     )
 
     assert response.status_code == 200
-    assert response.json["totalResults"] == 1
-    assert len(response.json["Resources"]) == 1
+    assert response.json["totalResults"] == 2
+    assert len(response.json["Resources"]) == 2
+    assert {resource["id"] for resource in response.json["Resources"]} == {
+        "12345678-1234-5678-1234-567812345678",
+        "other-source-user",
+    }
 
 
 def test_get_user(flask_test_client: FlaskClient):
@@ -273,7 +277,7 @@ def test_update_user(flask_test_client: FlaskClient, database_empty: Database):
         assert principal.user_name == "boris.yeltsin"
         assert principal.email == "boris.yeltsin@moat.io"
         assert principal.source_uid == "12345678-1234-5678-1234-567812345678"
-        assert principal.source_type == "scim"
+        assert principal.source_type == "SCIM"
         assert principal.scim_payload == user_data
         assert principal.active is False
 
@@ -395,7 +399,7 @@ def test_create_user_with_source_id(
         assert principal.email == "bob.builder@moat.io"
         assert principal.source_uid == "generated-by-moat"
         assert principal.external_id == "bob.builder@source"
-        assert principal.source_type == "scim"
+        assert principal.source_type == "SCIM"
         assert principal.scim_payload == user_data | {"id": "generated-by-moat"}
 
         # custom schema items should map to attributes on the PrincipalDbo model
