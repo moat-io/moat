@@ -1,0 +1,4 @@
+config.base: moat/config/config.oidc.yaml
+
+# the fresh postgres from scripts/start_local.sh, used by ./scripts/start_local_with_oidc.sh
+database.port: "5433"

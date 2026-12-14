@@ -1,6 +1,7 @@
 {
   "id" : "moat",
   "realm" : "moat",
+  "loginTheme" : "moat",
   "notBefore" : 0,
   "defaultSignatureAlgorithm" : "RS256",
   "revokeRefreshToken" : false,
@@ -47,6 +48,30 @@
   "failureFactor" : 30,
   "roles" : {
     "realm" : [ {
+      "id" : "moat-viewer",
+      "name" : "moat-viewer",
+      "description" : "Moat UI: everything outside Admin, no downloads",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "moat",
+      "attributes" : { }
+    }, {
+      "id" : "moat-privileged",
+      "name" : "moat-privileged",
+      "description" : "Moat UI: viewer + downloads + Admin pages",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "moat",
+      "attributes" : { }
+    }, {
+      "id" : "moat-administrator",
+      "name" : "moat-administrator",
+      "description" : "Moat UI: everything",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "moat",
+      "attributes" : { }
+    }, {
       "id" : "e0ab5d9f-b3cb-4941-9749-c25619c52230",
       "name" : "default-roles-moat",
       "description" : "${role_default-roles}",
@@ -381,6 +406,7 @@
   "users" : [ {
     "id" : "alice",
     "username" : "alice",
+    "realmRoles" : [ "default-roles-moat", "moat-privileged" ],
     "firstName" : "Alice",
     "lastName" : "Cooper",
     "email" : "alice@moat.io",
@@ -421,6 +447,7 @@
   }, {
     "id" : "bob",
     "username" : "bob",
+    "realmRoles" : [ "default-roles-moat", "moat-viewer" ],
     "firstName" : "Bob",
     "lastName" : "Dylan",
     "email" : "bob@moat.io",
@@ -441,6 +468,7 @@
   }, {
     "id" : "demo",
     "username" : "demo",
+    "realmRoles" : [ "default-roles-moat", "moat-administrator" ],
     "firstName" : "demo",
     "lastName" : "demo",
     "email" : "demo@moat.io",
@@ -730,6 +758,21 @@
     "authenticationFlowBindingOverrides" : { },
     "fullScopeAllowed" : true,
     "nodeReRegistrationTimeout" : -1,
+    "protocolMappers" : [ {
+      "id" : "moat-client-realm-roles",
+      "name" : "realm roles",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-usermodel-realm-role-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "multivalued" : "true",
+        "userinfo.token.claim" : "true",
+        "id.token.claim" : "true",
+        "access.token.claim" : "false",
+        "claim.name" : "roles",
+        "jsonType.label" : "String"
+      }
+    } ],
     "defaultClientScopes" : [ "web-origins", "acr", "roles", "profile", "basic", "email" ],
     "optionalClientScopes" : [ "address", "phone", "organization", "offline_access", "microprofile-jwt" ]
   }, {

@@ -61,3 +61,71 @@ The client credentials flow is designed for server-to-server authentication wher
 3. The authorization server authenticates the client and issues an access token.
 4. The client uses the access token to authenticate requests to the Moat API.
 5. The moat API validates the token against the authorization server 
+
+## UI Login (OIDC)
+The UI can require an OIDC login. It is off by default: with `oidc.enabled: "false"` there is no login page
+and every user has full access. APIs under `/api/` are unaffected and keep the auth methods above.
+
+```yaml
+oidc.enabled: "true"
+oidc.issuer: https://idp.example.com/realms/moat
+oidc.client_id: moat-client
+oidc.client_secret: "$OIDC_CLIENT_SECRET"
+oidc.redirect_uri: https://moat.example.com/oidccallback  # must be registered with the IdP
+oidc.scopes: openid profile email
+oidc.role_claim: roles          # ID token / userinfo claim holding the user's roles or groups
+oidc.viewer_role: moat-viewer
+oidc.privileged_role: moat-privileged
+oidc.administrator_role: moat-administrator
+```
+
+| Role | Access |
+|------|--------|
+| viewer | Everything outside the Admin menu, no downloads |
+| privileged | Viewer, plus CSV/bundle downloads and the Admin pages |
+| administrator | Everything, including administrator-only actions |
+
+A user with several roles gets the highest one. A user with none of them is refused with a 403.
+The IdP must be reachable when Moat starts, because its discovery document is fetched at startup.
+
+Any OIDC provider works: Moat only uses the issuer's discovery document, the ID token and the userinfo
+endpoint. Claims from the ID token and userinfo are merged, so the role claim can come from either.
+
+### Okta
+1. In the Okta admin console create an app integration: **OIDC - OpenID Connect**, **Web Application**.
+    * Grant type: Authorization Code
+    * Sign-in redirect URI: `https://moat.example.com/oidccallback` (the same value as `oidc.redirect_uri`)
+    * Sign-out redirect URI: `https://moat.example.com/logout` - Okta redirects back here after logging the user out
+    * Assign the groups whose members may use Moat
+2. Create three groups, e.g. `moat-viewer`, `moat-privileged` and `moat-administrator`, and add users to them.
+3. Put the groups in a `groups` claim:
+    * Org authorization server (issuer `https://<org>.okta.com`): on the app's **Sign On** tab set the
+      **Groups claim filter** to `groups`, *Matches regex* `moat-.*`
+    * Custom authorization server (issuer `https://<org>.okta.com/oauth2/<server-id>`, e.g. `/oauth2/default`):
+      under **Security > API > Authorization Servers > Claims** add a claim named `groups`, *Include in token type*
+      **ID Token, Always**, value type **Groups**, filter *Matches regex* `moat-.*`
+4. Configure Moat with the app's client ID and secret:
+
+```yaml
+oidc.enabled: "true"
+oidc.issuer: https://<org>.okta.com/oauth2/default
+oidc.client_id: 0oa...
+oidc.client_secret: "$OIDC_CLIENT_SECRET"
+oidc.redirect_uri: https://moat.example.com/oidccallback
+oidc.scopes: openid profile email
+oidc.role_claim: groups
+oidc.viewer_role: moat-viewer
+oidc.privileged_role: moat-privileged
+oidc.administrator_role: moat-administrator
+```
+
+The issuer must match the `iss` in Okta's tokens exactly, so use the authorization server's issuer URI as
+shown in Okta. Filter the groups claim to Moat's groups: the tokens are kept in the session cookie, and a
+user in hundreds of groups can push it past the browser's 4 KB cookie limit. Okta's sign-in page is branded
+in Okta (**Customizations > Brands**), not by Moat; the Keycloak theme in `docker/keycloak/themes/moat` is for
+local development only.
+
+### Local development with Keycloak
+To try it locally against the dev stack's Keycloak, stop anything on port 8000 and run
+`./scripts/start_local_with_oidc.sh`, then open http://127.0.0.1:8000 and log in as `bob` (viewer),
+`alice` (privileged) or `demo` (administrator).
