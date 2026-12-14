@@ -952,6 +952,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scimprincipal_attributes_jsonpath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scim.principal_attributes_jsonpath
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#databasedatabase" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1840,6 +1851,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scimprincipal_attributes_jsonpath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scim.principal_attributes_jsonpath
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#databasedatabase" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2612,6 +2634,14 @@ does not depend on the application's working directory.</p>
 <li>Example: <code>.*\.json</code></li>
 </ul>
 <p>Regular expression matched against schema filenames in <code>api.scim.scim_schema_path</code>.</p>
+<h2 id="scimprincipal_attributes_jsonpath"><code>scim.principal_attributes_jsonpath</code></h2>
+<ul>
+<li>Type: <code>string</code></li>
+<li>Default: <code>$.'urn:ietf:params:scim:schemas:extension:moatio:2.0:User'.attributes</code></li>
+<li>Example: <code>$.customAttributes</code></li>
+</ul>
+<p>JSONPath used to extract User attributes into principal attributes. By default, this
+reads the <code>attributes</code> list from the Moatio User extension.</p>
 <h2 id="databasedatabase"><code>database.database</code></h2>
 <ul>
 <li>Type: <code>string</code></li>
