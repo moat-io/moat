@@ -27,6 +27,14 @@ workflow.workflows:
       - action: refresh_bundle
       - action: evaluate_policy
         when: bundle_change
+      - action: map_roles
+        when: bundle_change
+  # catches up when a refresh_bundle run evaluated but failed before map_roles; later runs
+  # skip both steps while the bundle is unchanged
+  map_roles:
+    trigger: {type: cron, cron: "30 * * * *"}
+    steps:
+      - action: map_roles
   clean_up_bundles:
     trigger: {type: cron, cron: "0 * * * *"}
     steps:

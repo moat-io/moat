@@ -55,7 +55,8 @@ event_logger.http.send_as_list: "true"
 # workflows: a trigger starts the workflow, then steps run in order on a celery worker
 # actions: ingest, refresh_bundle (fires bundle_change when a new bundle was generated),
 #          clean_up_bundles, clean_up_workflow_history (deletes finished runs older than
-#          workflow.history_retention_hours, default 720 = 30 days), evaluate_policy
+#          workflow.history_retention_hours, default 720 = 30 days), evaluate_policy,
+#          map_roles (maps the ACL grants from evaluate_policy to roles)
 # a step with `when: bundle_change` runs only if an earlier step of the run fired it, else the run is skipped
 # trigger types: cron (cron), interval (interval_s), bundle_change, manual (cli run-workflow --name <name> [--enqueue]),
 #                workflow_success (workflow): queued on celery when the named workflow succeeds, wherever it ran
@@ -85,3 +86,9 @@ workflow.broker_url: redis://localhost:6379/0
 #      - action: refresh_bundle
 #      - action: evaluate_policy
 #        when: bundle_change
+#      - action: map_roles
+#        when: bundle_change
+#  map_roles:
+#    trigger: {type: cron, cron: "30 * * * *"}
+#    steps:
+#      - action: map_roles
