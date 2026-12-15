@@ -9,17 +9,22 @@
   history gives the number of role assignments inserted or updated and deleted. It
   makes no OPA calls; it works from the grants `evaluate_policy` stored.
 
+### Changes
+
+- **Faster role mapping**: the foreign key from `roles` to `policy_evaluator_results`
+  is dropped by a database migration. Its per-row check made the first mapping of 8M
+  grants on the local performance dataset take 20 minutes; it now takes under 3. The
+  role rows of revoked grants are deleted by the next `map_roles` instead of by
+  `ON DELETE CASCADE`.
+
 ### Configuration Changes
 
 - The `refresh_bundle` workflow in `config.local.yaml`, `config.docker.yaml` and
   `config.docker.performance.yaml` now runs `map_roles` after `evaluate_policy`, also
   only when the bundle changed (`when: bundle_change`).
-
-### Known Issues
-
-- `map_roles` is slow on large grant sets: about 20 minutes for the first mapping of
-  8M grants on the local performance dataset. The time is spent writing the `roles`
-  table (per-row foreign key checks and index updates), not in the evaluation.
+- The same configs add a `map_roles` workflow at half past every hour. It catches up
+  when a `refresh_bundle` run evaluated policy but failed before `map_roles`, since
+  later runs skip both steps while the bundle is unchanged.
 
 ## 0.34.0
 

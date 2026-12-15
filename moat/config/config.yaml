@@ -88,3 +88,7 @@ workflow.broker_url: redis://localhost:6379/0
 #        when: bundle_change
 #      - action: map_roles
 #        when: bundle_change
+#  map_roles:
+#    trigger: {type: cron, cron: "30 * * * *"}
+#    steps:
+#      - action: map_roles

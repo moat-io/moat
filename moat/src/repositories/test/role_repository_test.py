@@ -74,12 +74,19 @@ def test_reconcile_assigns_roles_within_limits_and_updates_deltas(
             .all()
         } == initial_assignments
 
-        # a revoked grant's row is deleted
+        # a revoked grant's row is deleted by reconcile: there is no cascading foreign key
         session.delete(acl_rows[0])
         session.flush()
-        RoleRepository.reconcile(
+        assert (
+            session.query(RoleDbo)
+            .filter(RoleDbo.policy_evaluator_result_id == acl_rows[0].id)
+            .count()
+            == 1
+        )
+        counts = RoleRepository.reconcile(
             session=session, max_users_per_role=2, max_resources_per_role=2
         )
+        assert counts.deleted == 1
         assert (
             session.query(RoleDbo)
             .filter(RoleDbo.policy_evaluator_result_id == acl_rows[0].id)
