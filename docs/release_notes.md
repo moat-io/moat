@@ -1,5 +1,26 @@
 # Release Notes
 
+## 0.35.0
+
+### Features
+
+- **`map_roles` workflow action**: maps the current ACL grants to roles, the same
+  mapping as `cli map-acl-roles`, as a workflow step. The step's result in the run
+  history gives the number of role assignments inserted or updated and deleted. It
+  makes no OPA calls; it works from the grants `evaluate_policy` stored.
+
+### Configuration Changes
+
+- The `refresh_bundle` workflow in `config.local.yaml`, `config.docker.yaml` and
+  `config.docker.performance.yaml` now runs `map_roles` after `evaluate_policy`, also
+  only when the bundle changed (`when: bundle_change`).
+
+### Known Issues
+
+- `map_roles` is slow on large grant sets: about 20 minutes for the first mapping of
+  8M grants on the local performance dataset. The time is spent writing the `roles`
+  table (per-row foreign key checks and index updates), not in the evaluation.
+
 ## 0.34.0
 
 ### Features
