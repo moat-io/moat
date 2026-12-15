@@ -58,6 +58,8 @@ workflow.workflows:
       - action: refresh_bundle
       - action: evaluate_policy
         when: bundle_change
+      - action: map_roles
+        when: bundle_change
   clean_up_bundles:
     trigger: {type: cron, cron: "0 * * * *"}
     steps:

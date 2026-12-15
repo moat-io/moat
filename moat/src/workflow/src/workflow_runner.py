@@ -9,6 +9,7 @@ from ingestor import IngestionController
 from models import ObjectTypeEnum, OpaBundleDbo
 from policy_evaluator import PolicyEvaluator
 from repositories import BundleRepository, WorkflowExecutionRepository
+from role_mapper import RoleMapper
 from services.bundle import BundleService
 
 from .celery_app import RUN_TASK_NAME, celery_app, to_crontab
@@ -67,6 +68,7 @@ class WorkflowRunner:
             "clean_up_bundles": self._clean_up_bundles,
             "clean_up_workflow_history": self._clean_up_workflow_history,
             "evaluate_policy": lambda: StepResult(result=PolicyEvaluator().evaluate()),
+            "map_roles": self._map_roles,
         }
         self.config: WorkflowConfig = WorkflowConfig().load()
         self.workflows: dict = (
@@ -427,6 +429,14 @@ class WorkflowRunner:
                 f"{bundle.e_tag} ({bundle.platform})" for bundle in new_bundles
             )
         return StepResult(result=f"new bundle {built}", event="bundle_change")
+
+    @staticmethod
+    def _map_roles() -> StepResult:
+        """Maps the current ACL grants (from evaluate_policy) to roles, writing only the changed assignments."""
+        counts = RoleMapper().map_roles()
+        return StepResult(
+            result=f"role assignments: {counts.inserted_or_updated} inserted or updated, {counts.deleted} deleted"
+        )
 
     def _clean_up_bundles(self) -> None:
         with self.database.Session.begin() as session:

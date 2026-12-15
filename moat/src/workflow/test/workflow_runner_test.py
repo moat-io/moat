@@ -185,6 +185,15 @@ def test_refresh_bundle_fires_bundle_change_only_for_a_new_bundle(runner: Workfl
             assert runner._refresh_bundle(platform="trino") == StepResult(result="bundle unchanged")
 
 
+def test_map_roles_reports_the_changed_assignments() -> None:
+    counts = mock.Mock(inserted_or_updated=12, deleted=3)
+    with mock.patch.object(workflow_runner_module, "RoleMapper") as role_mapper:
+        role_mapper.return_value.map_roles.return_value = counts
+        assert WorkflowRunner._map_roles() == StepResult(
+            result="role assignments: 12 inserted or updated, 3 deleted"
+        )
+
+
 @pytest.mark.parametrize("changed", [True, False])
 def test_when_step_runs_only_after_its_event(runner: WorkflowRunner, changed: bool) -> None:
     refresh = mock.Mock(return_value=StepResult(result="x", event="bundle_change" if changed else None))

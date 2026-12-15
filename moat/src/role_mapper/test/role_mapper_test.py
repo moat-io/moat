@@ -26,7 +26,7 @@ def test_map_roles_reconciles_using_configured_limits(monkeypatch) -> None:
         reconcile,
     )
 
-    RoleMapper().map_roles()
+    assert RoleMapper().map_roles() is reconcile.return_value
 
     reconcile.assert_called_once_with(
         session=session,
