@@ -1,6 +1,7 @@
 from app_logger import Logger, get_logger
 from database import Database
 from repositories import RoleRepository
+from repositories.src.role_repository import RoleRepositoryResultCounts
 
 from .role_mapper_config import RoleMapperConfig
 
@@ -18,7 +19,7 @@ class RoleMapper:
         database.connect()
         return database
 
-    def map_roles(self) -> None:
+    def map_roles(self) -> RoleRepositoryResultCounts:
         logger.info(
             "Mapping active ACLs to roles with limits "
             f"users={self.config.max_users_per_role}, "
@@ -36,3 +37,4 @@ class RoleMapper:
             f"inserted_or_updated={counts.inserted_or_updated}, "
             f"deleted={counts.deleted}"
         )
+        return counts
