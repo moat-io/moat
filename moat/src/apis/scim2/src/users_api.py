@@ -158,57 +158,52 @@ def update_user(user_id):
             session=session, source_uid=user_id
         )
         if not principal:
-            source_uid = create_id()
+            logger.info("Cannot update missing SCIM User id=%s", user_id)
+            error_payload = {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"User with ID {user_id} not found",
+                "status": 404,
+            }
+            g.event_logger.log_event(
+                asset="scim.user",
+                action="update",
+                context={"id": user_id, "status": 404},
+            )
+            response = make_response(jsonify(error_payload), 404)
+        else:
+            source_uid = principal.source_uid
             scim_payload = scim_payload | {"id": source_uid}
             try:
-                ScimUsersService().create_user(
-                    session=session, scim_payload=scim_payload
+                ScimUsersService.update_user(
+                    session=session,
+                    scim_payload=scim_payload,
+                    principal=principal,
                 )
             except ScimExternalIdConflictError as error:
-                logger.info("SCIM User PUT-create conflict: duplicate externalId")
-                logger.debug("SCIM User PUT-create conflict details: %s", error)
                 error_payload = {
                     "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
                     "detail": str(error),
                     "status": 409,
                 }
-                logger.debug("SCIM User PUT response payload: %s", error_payload)
-                g.event_logger.log_event(
-                    asset="scim.user",
-                    action="create",
-                    log="conflict",
-                    context={"status": 409, "method": "PUT"},
-                )
                 response = make_response(jsonify(error_payload), 409)
-            else:
-                response = make_response(jsonify(scim_payload), 201)
-                session.commit()
-                logger.info("Created SCIM User by PUT id=%s", source_uid)
-                logger.debug("SCIM User PUT-create response payload: %s", scim_payload)
                 g.event_logger.log_event(
                     asset="scim.user",
-                    action="create",
-                    context={"id": source_uid, "status": 201, "method": "PUT"},
+                    action="update",
+                    log="conflict",
+                    context={"id": source_uid, "status": 409},
                 )
-        else:
-            source_uid = principal.source_uid
-            scim_payload = scim_payload | {"id": source_uid}
-            ScimUsersService.update_user(
-                session=session,
-                scim_payload=scim_payload,
-                principal=principal,
-            )
-            response: Response = make_response(
-                jsonify(scim_payload),
-            )
-            logger.debug("SCIM User PUT response payload: %s", scim_payload)
-            session.commit()
-            logger.info("Updated SCIM User id=%s", source_uid)
-            g.event_logger.log_event(
-                asset="scim.user",
-                action="update",
-                context={"id": source_uid, "status": 200},
-            )
+            else:
+                response: Response = make_response(
+                    jsonify(scim_payload),
+                )
+                logger.debug("SCIM User PUT response payload: %s", scim_payload)
+                session.commit()
+                logger.info("Updated SCIM User id=%s", source_uid)
+                g.event_logger.log_event(
+                    asset="scim.user",
+                    action="update",
+                    context={"id": source_uid, "status": 200},
+                )
     response.headers["Content-Type"] = "application/scim+json"
     return response
 

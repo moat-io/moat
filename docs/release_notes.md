@@ -1,5 +1,11 @@
 # Release Notes
 
+## 0.35.1
+
+### Fixes
+
+- SCIM User and Group resources now use Moat-generated UUID4 values for `id` on POST, consistently resolve GET, PUT, and DELETE paths by `source_uid`, and return `409` for duplicate `externalId` or fully qualified name values. PUT requests for missing resources now return `404`.
+
 ## 0.35.0
 
 ### Features
