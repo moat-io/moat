@@ -607,6 +607,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#user-ids-and-source-identifiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User IDs and source identifiers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#user-list-query-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User list query parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#urnietfparamsscimschemasextensionmoatio20user" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1254,6 +1276,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#user-ids-and-source-identifiers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User IDs and source identifiers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#user-list-query-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User list query parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#urnietfparamsscimschemasextensionmoatio20user" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1520,6 +1564,52 @@ attributes to SCIM clients; payload extraction is configured separately as descr
 </tr>
 </tbody>
 </table>
+<h3 id="user-ids-and-source-identifiers">User IDs and source identifiers</h3>
+<p>Moat assigns each User's SCIM <code>id</code> as a UUID when the User is created. The <code>id</code> is
+Moat-owned: clients should not send it on POST or expect a supplied value to be
+preserved. Use <code>externalId</code> for the identity-provider's own identifier. Moat stores
+and returns <code>externalId</code> unchanged, and rejects duplicate <code>externalId</code> values with
+HTTP <code>409 Conflict</code>. Duplicate <code>userName</code> values are also rejected with HTTP <code>409</code>.</p>
+<p>PUT updates an existing User identified by the <code>id</code> in the URL. The URL's <code>id</code> takes
+precedence over any <code>id</code> in the request body. PUT to an unknown User ID returns
+HTTP <code>404 Not Found</code>; it does not create a User.</p>
+<h3 id="user-list-query-parameters">User list query parameters</h3>
+<p><code>GET /Users</code> supports these query parameters:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>startIndex</code></td>
+<td>1-based index of the first result to return (default <code>1</code>)</td>
+</tr>
+<tr>
+<td><code>count</code></td>
+<td>Maximum number of results to return (default <code>10000</code>)</td>
+</tr>
+<tr>
+<td><code>filter</code></td>
+<td>One equality filter using <code>eq</code> on <code>externalId</code>, <code>userName</code>, <code>email</code>, or <code>active</code></td>
+</tr>
+</tbody>
+</table>
+<p>String values must be double-quoted; <code>active</code> uses the unquoted boolean values
+<code>true</code> or <code>false</code>. String matching is case-insensitive. Other attributes and
+operators are not supported. An unsupported or malformed filter returns HTTP <code>400</code>.
+<code>totalResults</code> reports the number of users matching the filter before pagination.</p>
+<p>For example, to find a user by the source-owned identifier and return the first 10
+matches:</p>
+<pre><code class="language-shell">curl --get 'https://moat.example/api/scim/v2/Users' \
+  --data-urlencode 'filter=externalId eq &quot;directory-user-123&quot;' \
+  --data-urlencode 'startIndex=1' \
+  --data-urlencode 'count=10'
+</code></pre>
+<p>Equivalent filters include <code>userName eq "alice"</code>, <code>email eq "alice@example.com"</code>,
+and <code>active eq true</code>.</p>
 <h3 id="urnietfparamsscimschemasextensionmoatio20user">urn:ietf:params:scim:schemas:extension:moatio:2.0:User</h3>
 <p>The Moatio User extension provides Moat-specific identity fields and a collection of user attributes:</p>
 <table>
@@ -1646,7 +1736,7 @@ into the database. See the <code>ScimConfig</code> class or <a href="../../confi
         &quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;,
         &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;
     ],
-    &quot;id&quot;: &quot;alice.cooper@moat.io&quot;,
+    &quot;externalId&quot;: &quot;alice.cooper@source&quot;,
     &quot;userName&quot;: &quot;alice.cooper&quot;,
     &quot;email&quot;: &quot;alice.cooper@moat.io&quot;,
     &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;: {
@@ -1679,7 +1769,7 @@ Each item's <code>Key</code> and <code>Values</code> become a key-value attribut
         &quot;urn:ietf:params:scim:schemas:core:2.0:User&quot;,
         &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;
     ],
-    &quot;id&quot;: &quot;alice.cooper@moat.io&quot;,
+    &quot;externalId&quot;: &quot;alice.cooper@source&quot;,
     &quot;userName&quot;: &quot;alice.cooper&quot;,
     &quot;email&quot;: &quot;alice.cooper@moat.io&quot;,
     &quot;urn:ietf:params:scim:schemas:extension:moatio:2.0:User&quot;: {
