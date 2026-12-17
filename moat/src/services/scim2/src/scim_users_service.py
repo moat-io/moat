@@ -79,8 +79,18 @@ class ScimUsersService(ScimServiceBase):
         for key, value in identity_fields.items():
             if value is None:
                 payload[ScimUsersService.MOATIO_USER_SCHEMA].pop(key)
-        if principal.external_id is None:
-            payload.pop("externalId")
+        if principal.email is None:
+            payload.pop("email")
+        if principal.user_name is None:
+            payload.pop("userName")
+        if principal.active is None:
+            payload.pop("active")
+        if principal.first_name is None:
+            payload["name"].pop("givenName")
+        if principal.last_name is None:
+            payload["name"].pop("familyName")
+        if not payload["name"]:
+            payload.pop("name")
         return payload
 
     @staticmethod
