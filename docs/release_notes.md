@@ -1,5 +1,14 @@
 # Release Notes
 
+## 0.37.0
+
+### Features
+
+- `GET /Users` supports SCIM `eq` filters on `externalId`, `userName`, `email` and
+  `active`, alongside the existing `startIndex` and `count` pagination parameters.
+  String comparisons are case-insensitive; invalid or unsupported filters return
+  `400`. See [SCIM provisioning](provisioning/scim.md#user-list-query-parameters).
+
 ## 0.36.0
 
 ### Features

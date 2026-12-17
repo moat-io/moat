@@ -2,9 +2,11 @@ import json
 from flask.testing import FlaskClient
 from unittest.mock import patch
 from typing import Tuple
+import pytest
 
 from database import Database
 from models import PrincipalDbo
+from apis.scim2.src.scim_api_config import api_config
 
 MOATIO_SCHEMA = "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
 
@@ -167,6 +169,59 @@ def test_get_users(flask_test_client: FlaskClient):
         "itemsPerPage": 10000,
         "Resources": [ALICE_USER_DATA | {"id": "12345678-1234-5678-1234-567812345678"}],
     }
+
+
+@pytest.mark.parametrize(
+    "filter_attribute", ["externalId", "userName", "email", "active"]
+)
+def test_get_users_with_eq_filter(
+    flask_test_client: FlaskClient,
+    filter_attribute: str,
+):
+    marker = f"eq-filter-{filter_attribute.lower()}"
+    user_data = ALICE_USER_DATA | {
+        "externalId": f"{marker}@source",
+        "userName": marker,
+        "email": f"{marker}@moat.io",
+        "active": False,
+        "name": {"givenName": "Filter", "familyName": marker},
+    }
+    filter_value = (
+        "false"
+        if filter_attribute == "active"
+        else json.dumps(user_data[filter_attribute])
+    )
+    filter_expression = f"{filter_attribute} eq {filter_value}"
+    headers = {"Authorization": f"Bearer {api_config.api_key}"}
+    with patch("apis.scim2.src.users_api.create_id", return_value=f"{marker}-id"):
+        create_response = flask_test_client.post(
+            "/api/scim/v2/Users",
+            data=json.dumps(user_data),
+            content_type="application/json",
+            headers=headers,
+        )
+    assert create_response.status_code == 201
+    created_user = create_response.json
+
+    try:
+        response = flask_test_client.get(
+            "/api/scim/v2/Users",
+            query_string={"filter": filter_expression},
+            headers=headers,
+        )
+
+        assert response.status_code == 200
+        resources = response.json["Resources"]
+        assert created_user in resources
+        if filter_attribute == "active":
+            assert all(resource["active"] is False for resource in resources)
+        else:
+            assert resources == [created_user]
+    finally:
+        delete_response = flask_test_client.delete(
+            f"/api/scim/v2/Users/{created_user['id']}", headers=headers
+        )
+        assert delete_response.status_code == 204
 
 
 def test_get_users_includes_other_sources(

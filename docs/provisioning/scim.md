@@ -79,6 +79,46 @@ attributes to SCIM clients; payload extraction is configured separately as descr
 | `email`                | string  | User's single email address                           |
 | `active`               | boolean | Whether the user is active                            |
 
+### User IDs and source identifiers
+
+Moat assigns each User's SCIM `id` as a UUID when the User is created. The `id` is
+Moat-owned: clients should not send it on POST or expect a supplied value to be
+preserved. Use `externalId` for the identity-provider's own identifier. Moat stores
+and returns `externalId` unchanged, and rejects duplicate `externalId` values with
+HTTP `409 Conflict`. Duplicate `userName` values are also rejected with HTTP `409`.
+
+PUT updates an existing User identified by the `id` in the URL. The URL's `id` takes
+precedence over any `id` in the request body. PUT to an unknown User ID returns
+HTTP `404 Not Found`; it does not create a User.
+
+### User list query parameters
+
+`GET /Users` supports these query parameters:
+
+| Parameter   | Description |
+|-------------|-------------|
+| `startIndex` | 1-based index of the first result to return (default `1`) |
+| `count` | Maximum number of results to return (default `10000`) |
+| `filter` | One equality filter using `eq` on `externalId`, `userName`, `email`, or `active` |
+
+String values must be double-quoted; `active` uses the unquoted boolean values
+`true` or `false`. String matching is case-insensitive. Other attributes and
+operators are not supported. An unsupported or malformed filter returns HTTP `400`.
+`totalResults` reports the number of users matching the filter before pagination.
+
+For example, to find a user by the source-owned identifier and return the first 10
+matches:
+
+```shell
+curl --get 'https://moat.example/api/scim/v2/Users' \
+  --data-urlencode 'filter=externalId eq "directory-user-123"' \
+  --data-urlencode 'startIndex=1' \
+  --data-urlencode 'count=10'
+```
+
+Equivalent filters include `userName eq "alice"`, `email eq "alice@example.com"`,
+and `active eq true`.
+
 ### urn:ietf:params:scim:schemas:extension:moatio:2.0:User
 
 The Moatio User extension provides Moat-specific identity fields and a collection of user attributes:
@@ -144,7 +184,7 @@ into the database. See the `ScimConfig` class or [configuration](../config/prope
         "urn:ietf:params:scim:schemas:core:2.0:User",
         "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
     ],
-    "id": "alice.cooper@moat.io",
+    "externalId": "alice.cooper@source",
     "userName": "alice.cooper",
     "email": "alice.cooper@moat.io",
     "urn:ietf:params:scim:schemas:extension:moatio:2.0:User": {
@@ -183,7 +223,7 @@ Multi-value attributes are stored as comma-seperated text, but split into indivi
         "urn:ietf:params:scim:schemas:core:2.0:User",
         "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
     ],
-    "id": "alice.cooper@moat.io",
+    "externalId": "alice.cooper@source",
     "userName": "alice.cooper",
     "email": "alice.cooper@moat.io",
     "urn:ietf:params:scim:schemas:extension:moatio:2.0:User": {
