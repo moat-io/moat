@@ -39,15 +39,18 @@
                 {% endfor %}
             </div>
 
-            <div class="min-h-36" aria-live="polite">
-                {% for title, text in [
+            {% set slides = [
                     ("One place for data access policy",
                      "Moat builds and serves OPA bundles for Trino from your principals, resources and Rego policies."),
                     ("See who can access what",
                      "Every policy decision becomes a searchable list of grants, with history between versions."),
                     ("Automate the routine",
                      "Workflows ingest metadata, refresh bundles and keep access in sync on a schedule."),
+                    ("Ask your AI assistant",
+                     "Moat's MCP server lets Claude and other AI assistants look up users and their entitlements."),
                 ] %}
+            <div class="min-h-36" aria-live="polite">
+                {% for title, text in slides %}
                 <div data-slide class="{% if not loop.first %}hidden{% endif %}">
                     <h2 class="text-3xl font-bold leading-tight">{{ title }}</h2>
                     <p class="mt-4 text-lg text-primary-100">{{ text }}</p>
@@ -55,7 +58,7 @@
                 {% endfor %}
             </div>
             <div class="flex gap-2 mt-6">
-                {% for _ in range(3) %}
+                {% for _ in slides %}
                 <button type="button" data-dot="{{ loop.index0 }}" aria-label="Show slide {{ loop.index }}"
                         class="h-1.5 rounded-full transition-all {% if loop.first %}w-8 bg-white{% else %}w-4 bg-white/40{% endif %}"></button>
                 {% endfor %}
