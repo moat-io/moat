@@ -10,7 +10,7 @@ scim_config = ScimConfig.load()
 
 
 class ScimExternalIdConflictError(Exception):
-    """Raised when a SCIM User is created with an externalId already in use."""
+    """Raised when a SCIM User conflicts with an existing externalId or fq_name."""
 
 
 class ScimUsersService(ScimServiceBase):
@@ -112,19 +112,6 @@ class ScimUsersService(ScimServiceBase):
 
     @staticmethod
     def create_user(session, scim_payload: dict) -> dict:
-        external_id = scim_payload.get("externalId")
-        if external_id is not None and (
-            session.query(PrincipalDbo)
-            .filter(
-                PrincipalDbo.external_id == external_id,
-            )
-            .first()
-            is not None
-        ):
-            raise ScimExternalIdConflictError(
-                f"User with externalId {external_id} already exists"
-            )
-
         principal = ScimUsersService.update_user(
             session=session,
             scim_payload=scim_payload,
@@ -141,9 +128,35 @@ class ScimUsersService(ScimServiceBase):
     def update_user(
         session, principal: PrincipalDbo, scim_payload: dict
     ) -> PrincipalDbo:
-        principal.fq_name = ScimServiceBase._get_jsonpath_attribute(
+        fq_name = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.principal_fq_name_jsonpath
         )
+        external_id = scim_payload.get("externalId")
+
+        external_query = session.query(PrincipalDbo).filter(
+            PrincipalDbo.external_id == external_id
+        )
+        fq_name_query = session.query(PrincipalDbo).filter(
+            PrincipalDbo.fq_name == fq_name
+        )
+        if principal.principal_id is not None:
+            external_query = external_query.filter(
+                PrincipalDbo.principal_id != principal.principal_id
+            )
+            fq_name_query = fq_name_query.filter(
+                PrincipalDbo.principal_id != principal.principal_id
+            )
+
+        if external_id is not None and external_query.first() is not None:
+            raise ScimExternalIdConflictError(
+                f"User with externalId {external_id} already exists"
+            )
+        if fq_name is not None and fq_name_query.first() is not None:
+            raise ScimExternalIdConflictError(
+                f"User with fq_name {fq_name} already exists"
+            )
+
+        principal.fq_name = fq_name
 
         principal.first_name = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.principal_first_name_jsonpath

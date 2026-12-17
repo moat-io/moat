@@ -29,7 +29,7 @@ class PrincipalDbo(IngestionDboMixin, MetadataDboMixin, BaseModel):
     redshift_username: Mapped[str] = Column(String(255))
     external_id: Mapped[str] = Column(Text)
     source_type: Mapped[str] = Column(String(100))
-    source_uid: Mapped[str] = Column(String(255))
+    source_uid: Mapped[str] = Column(String(255))  # represents the SCIM2.0 "id" feild
     scim_payload: Mapped[dict] = Column(JSON)
     entitlements: Mapped[list[str]] = Column(StringArray())
 

@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, make_response, request, Response, g
 import uuid
 from apis.common import authenticate
 from models import PrincipalGroupDbo
-from services.scim2 import ScimGroupsService
+from services.scim2 import ScimGroupConflictError, ScimGroupsService
 from .scim_api_config import api_config
 
 logger: Logger = get_logger("scim2.groups_api")
@@ -133,19 +133,34 @@ def create_group():
             response.status_code = 409
 
         else:
-            ScimGroupsService.create_group(
-                session=session,
-                scim_payload=scim_payload,
-            )
-            session.commit()
-            logger.info("Created SCIM Group id=%s", source_uid)
-            logger.debug("SCIM Group POST response payload: %s", scim_payload)
-            g.event_logger.log_event(
-                asset="scim.group",
-                action="create",
-                context={"id": source_uid, "status": 201},
-            )
-            response: Response = make_response(jsonify(scim_payload), 201)
+            try:
+                ScimGroupsService.create_group(
+                    session=session,
+                    scim_payload=scim_payload,
+                )
+            except ScimGroupConflictError as error:
+                error_payload = {
+                    "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                    "detail": str(error),
+                    "status": 409,
+                }
+                response = make_response(jsonify(error_payload), 409)
+                g.event_logger.log_event(
+                    asset="scim.group",
+                    action="create",
+                    log="conflict",
+                    context={"id": source_uid, "status": 409},
+                )
+            else:
+                session.commit()
+                logger.info("Created SCIM Group id=%s", source_uid)
+                logger.debug("SCIM Group POST response payload: %s", scim_payload)
+                g.event_logger.log_event(
+                    asset="scim.group",
+                    action="create",
+                    context={"id": source_uid, "status": 201},
+                )
+                response: Response = make_response(jsonify(scim_payload), 201)
     response.headers["Content-Type"] = "application/scim+json"
     return response
 
@@ -167,39 +182,45 @@ def update_group(group_id):
             session=session, source_uid=group_id
         )
         if not principal_group:
-            source_uid = create_id()
-            scim_payload = scim_payload | {"id": source_uid}
-            ScimGroupsService.create_group(
-                session=session,
-                scim_payload=scim_payload,
-            )
-            response = make_response(jsonify(scim_payload), 201)
-            session.commit()
-            logger.info("Created SCIM Group by PUT id=%s", source_uid)
-            logger.debug("SCIM Group PUT-create response payload: %s", scim_payload)
-            g.event_logger.log_event(
-                asset="scim.group",
-                action="create",
-                context={"id": source_uid, "status": 201, "method": "PUT"},
-            )
-        else:
-            source_uid = principal_group.source_uid
-            scim_payload = scim_payload | {"id": source_uid}
-            ScimGroupsService.update_group(
-                scim_payload=scim_payload,
-                principal_group=principal_group,
-            )
-            response: Response = make_response(
-                jsonify(ScimGroupsService.to_scim_payload(principal_group)),
-            )
-            session.commit()
-            logger.debug("SCIM Group PUT response payload: %s", response.get_json())
-            logger.info("Updated SCIM Group id=%s", source_uid)
+            logger.info("Cannot update missing SCIM Group id=%s", group_id)
+            error_payload = {
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                "detail": f"Group with ID {group_id} not found",
+                "status": 404,
+            }
             g.event_logger.log_event(
                 asset="scim.group",
                 action="update",
-                context={"id": source_uid, "status": 200},
+                context={"id": group_id, "status": 404},
             )
+            response = make_response(jsonify(error_payload), 404)
+        else:
+            source_uid = principal_group.source_uid
+            scim_payload = scim_payload | {"id": source_uid}
+            try:
+                ScimGroupsService.update_group(
+                    session=session,
+                    scim_payload=scim_payload,
+                    principal_group=principal_group,
+                )
+            except ScimGroupConflictError as error:
+                response = make_response(jsonify({
+                    "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+                    "detail": str(error),
+                    "status": 409,
+                }), 409)
+            else:
+                response: Response = make_response(
+                    jsonify(ScimGroupsService.to_scim_payload(principal_group)),
+                )
+                session.commit()
+                logger.debug("SCIM Group PUT response payload: %s", response.get_json())
+                logger.info("Updated SCIM Group id=%s", source_uid)
+                g.event_logger.log_event(
+                    asset="scim.group",
+                    action="update",
+                    context={"id": source_uid, "status": 200},
+                )
 
     response.headers["Content-Type"] = "application/scim+json"
     return response
