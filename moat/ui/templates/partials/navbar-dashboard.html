@@ -29,7 +29,8 @@
           <form method="post" action="{{ url_for('select_role') }}" class="flex items-center gap-2 ml-3" data-role-form>
             <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
             <label for="role-select" class="sr-only">Role</label>
-            <select id="role-select" name="role"
+            {# autocomplete off: browsers otherwise restore the last choice on reload, not the role in effect #}
+            <select id="role-select" name="role" autocomplete="off"
                     class="py-1.5 pl-2 pr-8 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
               {% for role in role_choices %}
               <option value="{{ role.name }}" {% if role == user_role %}selected{% endif %}

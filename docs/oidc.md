@@ -90,7 +90,7 @@ OIDC_CLIENT_SECRET=... \
 ```
 
 Open http://127.0.0.1:8000 and repeat the Keycloak checks with your Okta users. A user in several `moat-*` groups
-starts with the highest role and can switch with the role menu at the top of the page.
+starts as a viewer (their lowest role) and can switch up with the role menu at the top of the page.
 
 Moat reads the groups when a user signs in. After changing groups in Okta, log out of Moat and sign in again.
 

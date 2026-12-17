@@ -5,7 +5,7 @@ APIs under /api/ keep their own bearer-token authentication (apis.common.authent
 and are never redirected to a login page.
 
 A user works as one role at a time. With OIDC, they can switch between the roles their
-IdP grants and start with the highest. Without OIDC, there is no login: everyone starts
+IdP grants and start with the lowest (viewer, when they have it). Without OIDC, there is no login: everyone starts
 as a viewer and can switch to privileged or administrator with `oidc.role_key`.
 """
 
@@ -115,7 +115,8 @@ def init_ui_auth(flask_app: Flask) -> None:
             # a response when it redirects to the IdP; it aborts for a user without a Moat role
             if (response := require_login()) is not None:
                 return response
-            default: Role = max(g.user_roles)
+            # least privilege first: higher roles are a deliberate switch in the role menu
+            default: Role = min(g.user_roles)
         else:
             # an empty key (e.g. an unset $ENV_VAR) unlocks nothing
             g.user_roles = set(Role) if config.role_key else {Role.VIEWER}
@@ -156,6 +157,7 @@ def init_ui_auth(flask_app: Flask) -> None:
         if error in SIGN_IN_AGAIN_ERRORS:
             # the IdP session has ended; keep "next" and start an ordinary sign-in
             UserSession(session, PROVIDER_NAME).clear()
+            session.pop(SESSION_ROLE, None)
             return redirect(url_for("login_sso"))
         logger.info(f"Sign-in failed at the IdP: {error} {error_description}")
         abort(401, description=f"Sign-in failed at the identity provider: {error_description or error}")
@@ -176,6 +178,12 @@ def init_ui_auth(flask_app: Flask) -> None:
     @oidc.oidc_logout
     def logout():
         return redirect(url_for("login"))
+
+    @flask_app.before_request
+    def forget_role_on_logout():
+        # the role menu's choice belongs to one sign-in; the next one, maybe another user's, starts with the default
+        if request.endpoint == "logout":
+            session.pop(SESSION_ROLE, None)
 
     def require_login():
         user_session: UserSession = UserSession(session, PROVIDER_NAME)

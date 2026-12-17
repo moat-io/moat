@@ -76,7 +76,8 @@ Moat checks the chosen role on every request, not only in the menu.
 | privileged | Viewer, plus CSV/bundle downloads and the Admin pages |
 | administrator | Everything, including administrator-only actions |
 
-* **With OIDC**, the user can choose between the roles their IdP grants, and starts with the highest. The menu
+* **With OIDC**, the user can choose between the roles their IdP grants, and starts with the lowest - viewer, when they have
+  it - so higher access is a deliberate switch. The menu
   only appears when they have more than one.
 * **Without OIDC** there is no login. Everyone starts as a viewer, and the menu offers all three roles; switching
   to privileged or administrator asks for the role key, which must match `oidc.role_key`. Without a key set,
@@ -128,7 +129,7 @@ oidc.administrator_role: moat-administrator
 ```
 
 The groups `moat-viewer`, `moat-privileged` and `moat-administrator` grant the roles above. A user in several
-groups starts with the highest and can switch between them. A user in none of them is refused with a 403.
+groups starts with the lowest and can switch between them. A user in none of them is refused with a 403.
 The IdP must be reachable when Moat starts, because its discovery document is fetched at startup.
 Claims from the ID token and userinfo are merged, so the `groups` claim can come from either.
 

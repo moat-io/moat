@@ -7,15 +7,16 @@
 - **OIDC login for the UI** (optional, `oidc.enabled`): works with any OIDC provider; Keycloak, Okta and
   Microsoft Entra ID are documented. Signed-out users are redirected straight to the IdP and Moat never asks for a
   password, so users with an IdP session are signed in without a prompt. Logging out ends the IdP session and lands
-  on a new Moat sign-in page. APIs under `/api/` keep their own authentication.
+  on a new Moat sign-in page, whose carousel introduces Moat's bundles, grants, workflows and MCP server. APIs under `/api/` keep their own authentication.
 - **Viewer, privileged and administrator roles**, enforced on the server: viewer sees everything outside the Admin
   menu without downloads, privileged adds CSV/bundle downloads and the Admin pages, administrator gets everything.
   The Admin menu and download buttons are hidden from roles without them.
 - **Roles from IdP groups**: membership of `moat-viewer`, `moat-privileged` or `moat-administrator`, read from a
   `groups` claim (Okta, Keycloak) or a `roles` claim (Entra ID app roles). A user with none is refused with a 403
   that names the roles to ask for.
-- **Role menu** at the top of every page: a user with several roles starts with the highest and can switch between
-  them.
+- **Role menu** at the top of every page: a user with several roles starts with the lowest (viewer, when they have
+  it) and switches up when they need to. The choice lasts until they log out; the next sign-in starts with the
+  lowest role again.
 - **Group changes reach Moat within 15 minutes**: a signed-in user is re-checked silently with the IdP, and an
   ended IdP session starts an ordinary sign-in instead of an error.
 - UI errors (403, 404, ...) render as a page instead of JSON.

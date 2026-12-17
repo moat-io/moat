@@ -195,12 +195,14 @@ def test_role_access(monkeypatch, roles, allowed):
         assert client.get(path).status_code == (200 if path in allowed else 403), path
 
 
-def test_oidc_user_starts_with_highest_role_and_can_switch_between_theirs(monkeypatch):
+def test_oidc_user_starts_with_lowest_role_and_can_switch_between_theirs(monkeypatch):
     client = _app(monkeypatch).test_client()
     _login(client, ["moat-viewer", "moat-privileged"])
-    assert client.get("/acls/").status_code == 200
+    assert client.get("/acls/").status_code == 403
 
-    assert client.post("/role", data={"role": "VIEWER", "next": "//evil.com"}).headers["Location"] == "/"
+    assert client.post("/role", data={"role": "PRIVILEGED", "next": "//evil.com"}).headers["Location"] == "/"
+    assert client.get("/acls/").status_code == 200
+    assert client.post("/role", data={"role": "VIEWER"}).status_code == 302
     assert client.get("/acls/").status_code == 403
 
     # a role the IdP does not grant, even with a key
@@ -285,3 +287,26 @@ def test_other_idp_errors_are_shown(monkeypatch):
     client = _app(monkeypatch).test_client()
     response = _callback_with_error(client, "access_denied")
     assert response.status_code == 401
+
+
+def test_oidc_user_without_viewer_starts_with_their_lowest_role(monkeypatch):
+    client = _app(monkeypatch).test_client()
+    _login(client, ["moat-privileged", "moat-administrator"])
+    assert client.get("/acls/").status_code == 200
+    # viewer was never granted, so it cannot be picked either
+    assert client.post("/role", data={"role": "VIEWER"}).status_code == 403
+
+
+def test_logout_forgets_the_role_choice(monkeypatch):
+    client = _app(monkeypatch).test_client()
+    _login(client, ["moat-viewer", "moat-privileged"])
+    client.post("/role", data={"role": "PRIVILEGED"})
+    assert client.get("/acls/").status_code == 200
+
+    client.get("/logout")
+    with client.session_transaction() as session:
+        assert ui_auth.SESSION_ROLE not in session
+
+    # the next sign-in, even by the same user, starts as a viewer again
+    _login(client, ["moat-viewer", "moat-privileged"])
+    assert client.get("/acls/").status_code == 403
