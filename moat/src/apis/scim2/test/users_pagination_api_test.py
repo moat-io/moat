@@ -43,12 +43,20 @@ def test_get_users_with_pagination(flask_test_client: FlaskClient):
     }
 
     for i in range(0, 10):
-        flask_test_client.post(
+        unique_user_data = user_data | {
+            "externalId": f"alice.cooper.source.{i}",
+            "userName": f"alice.cooper.{i}",
+            "name": {"givenName": "Alice", "familyName": f"Cooper{i}"},
+            "email": f"alice.cooper.{i}@moat.io",
+        }
+        response = flask_test_client.post(
             "/api/scim/v2/Users",
-            data=json.dumps(user_data),
+            data=json.dumps(unique_user_data),
             content_type="application/json",
             headers={"Authorization": "Bearer scim-token"},
         )
+        assert response.status_code == 201
+
 
     response = flask_test_client.get(
         "/api/scim/v2/Users?startIndex=1&count=2",
