@@ -773,6 +773,89 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#ui-login-oidc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI Login (OIDC)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="UI Login (OIDC)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roles-in-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles in the UI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-contract-with-the-idp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The contract with the IdP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#okta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Okta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#microsoft-entra-id-azure-ad" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Microsoft Entra ID (Azure AD)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keycloak" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keycloak
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running locally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1047,6 +1130,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../oidc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OIDC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../extensions/" class="md-nav__link">
         
   
@@ -1237,6 +1347,89 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#ui-login-oidc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI Login (OIDC)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="UI Login (OIDC)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roles-in-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles in the UI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-contract-with-the-idp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The contract with the IdP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#okta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Okta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#microsoft-entra-id-azure-ad" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Microsoft Entra ID (Azure AD)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keycloak" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keycloak
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running locally
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1354,6 +1547,194 @@ then authorisation will be granted.</p>
 <li>The client uses the access token to authenticate requests to the Moat API.</li>
 <li>The moat API validates the token against the authorization server </li>
 </ol>
+<h2 id="ui-login-oidc">UI Login (OIDC)</h2>
+<p>The UI can require an OIDC login. It is off by default. APIs under <code>/api/</code> are unaffected and keep the auth
+methods above.</p>
+<h3 id="roles-in-the-ui">Roles in the UI</h3>
+<p>A user works as one of three roles at a time and can switch with the role menu at the top of every page.
+Moat checks the chosen role on every request, not only in the menu.</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Access</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>viewer</td>
+<td>Everything outside the Admin menu, no downloads</td>
+</tr>
+<tr>
+<td>privileged</td>
+<td>Viewer, plus CSV/bundle downloads and the Admin pages</td>
+</tr>
+<tr>
+<td>administrator</td>
+<td>Everything, including administrator-only actions</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>With OIDC</strong>, the user can choose between the roles their IdP grants, and starts with the lowest - viewer, when they have
+  it - so higher access is a deliberate switch. The menu
+  only appears when they have more than one.</li>
+<li><strong>Without OIDC</strong> there is no login. Everyone starts as a viewer, and the menu offers all three roles; switching
+  to privileged or administrator asks for the role key, which must match <code>oidc.role_key</code>. Without a key set,
+  everyone stays a viewer.</li>
+</ul>
+<pre><code class="language-yaml">oidc.enabled: &quot;false&quot;
+oidc.role_key: &quot;$MOAT_ROLE_KEY&quot;   # keep it in an environment variable, not in the file
+</code></pre>
+<p>The role key is shared, so it only keeps casual visitors out of the Admin pages and downloads; use OIDC to know
+who did what.</p>
+<p>Moat never asks for a password. A signed-out user is redirected straight to the IdP (<code>/login/sso</code>); if
+they already have a session there (e.g. signed in to Microsoft 365 or the Okta dashboard) the IdP sends them
+back signed in without a prompt, and otherwise the IdP asks them to sign in once. Logging out of Moat also
+ends the IdP session and lands on Moat's sign-in page (<code>/login</code>), from where <strong>Sign in with SSO</strong> starts again.</p>
+<p>One IdP is configured at a time; switching between Keycloak, Okta and Entra ID is a configuration change.</p>
+<h3 id="the-contract-with-the-idp">The contract with the IdP</h3>
+<p>Moat's login is the same whichever IdP is behind it. Moat only uses the issuer's discovery document, the
+ID token and the userinfo endpoint, and every IdP is set up to the same contract:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Client</td>
+<td>confidential web app, Authorization Code flow, with a client secret</td>
+</tr>
+<tr>
+<td>Sign-in redirect URI</td>
+<td><code>https://&lt;moat-host&gt;/oidccallback</code> (the same value as <code>oidc.redirect_uri</code>)</td>
+</tr>
+<tr>
+<td>Sign-out redirect URI</td>
+<td><code>https://&lt;moat-host&gt;/logout</code></td>
+</tr>
+<tr>
+<td>Scopes</td>
+<td><code>openid profile email</code></td>
+</tr>
+<tr>
+<td>Access</td>
+<td>membership of the groups <code>moat-viewer</code>, <code>moat-privileged</code> and <code>moat-administrator</code></td>
+</tr>
+<tr>
+<td>Claim</td>
+<td>a <code>groups</code> claim in the ID token listing the user's Moat groups by name (no path, no prefix); Entra ID: app roles in a <code>roles</code> claim</td>
+</tr>
+<tr>
+<td>User name</td>
+<td><code>preferred_username</code> (falls back to <code>sub</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>So moving between Okta and Keycloak only changes <code>oidc.issuer</code>, <code>oidc.client_id</code> and <code>oidc.client_secret</code>;
+Entra ID also sets <code>oidc.role_claim: roles</code> (see below).</p>
+<pre><code class="language-yaml">oidc.enabled: &quot;true&quot;
+oidc.issuer: https://idp.example.com/realms/moat
+oidc.client_id: moat-client
+oidc.client_secret: &quot;$OIDC_CLIENT_SECRET&quot;
+oidc.redirect_uri: https://moat.example.com/oidccallback  # must be registered with the IdP
+oidc.scopes: openid profile email
+oidc.role_claim: groups         # ID token / userinfo claim listing the user's groups
+oidc.viewer_role: moat-viewer
+oidc.privileged_role: moat-privileged
+oidc.administrator_role: moat-administrator
+</code></pre>
+<p>The groups <code>moat-viewer</code>, <code>moat-privileged</code> and <code>moat-administrator</code> grant the roles above. A user in several
+groups starts with the lowest and can switch between them. A user in none of them is refused with a 403.
+The IdP must be reachable when Moat starts, because its discovery document is fetched at startup.
+Claims from the ID token and userinfo are merged, so the <code>groups</code> claim can come from either.</p>
+<p>Filter the <code>groups</code> claim to Moat's groups: the tokens are kept in the session cookie, and a user in hundreds
+of groups can push it past the browser's 4 KB cookie limit.</p>
+<h3 id="okta">Okta</h3>
+<p>Okta's free Integrator plan (https://developer.okta.com/signup/) is enough to try this.</p>
+<ol>
+<li><strong>Directory &gt; Groups</strong>: create <code>moat-viewer</code>, <code>moat-privileged</code> and <code>moat-administrator</code>, and add users.</li>
+<li><strong>Applications &gt; Create App Integration</strong>: <strong>OIDC - OpenID Connect</strong>, <strong>Web Application</strong>.<ul>
+<li>Grant type: Authorization Code</li>
+<li>Sign-in redirect URI: <code>https://moat.example.com/oidccallback</code></li>
+<li>Sign-out redirect URI: <code>https://moat.example.com/logout</code></li>
+<li>Assignments: the three Moat groups</li>
+</ul>
+</li>
+<li>Put the groups in a <code>groups</code> claim on the <code>default</code> authorization server
+   (<strong>Security &gt; API &gt; Authorization Servers &gt; default</strong>); the app's <strong>Sign On</strong> tab has no groups filter on
+   newer orgs:<ul>
+<li><strong>Scopes</strong>: add a <code>groups</code> scope, and set <code>oidc.scopes: openid profile email groups</code></li>
+<li><strong>Claims</strong>: add <code>groups</code>, <em>Include in token type</em> <strong>ID Token, Always</strong>, value type <strong>Groups</strong>, filter
+  <em>Matches regex</em> <code>moat-.*</code></li>
+<li><strong>Access Policies</strong>: a policy covering the app, with a rule allowing <strong>Authorization Code</strong></li>
+</ul>
+</li>
+<li>Set <code>oidc.issuer</code> to <code>https://&lt;org&gt;.okta.com/oauth2/default</code>, exactly as the server's discovery document shows
+   it, and <code>oidc.client_id</code> / <code>oidc.client_secret</code> to the app's credentials.</li>
+</ol>
+<p><a href="../../oidc/">OIDC</a> walks through this step by step, with troubleshooting.</p>
+<p>Okta's sign-in page is branded in Okta (<strong>Customizations &gt; Brands</strong>), not by Moat.</p>
+<h3 id="microsoft-entra-id-azure-ad">Microsoft Entra ID (Azure AD)</h3>
+<p>Entra ID puts group object ids, not names, in the <code>groups</code> claim, so Moat's access is given through
+<strong>app roles</strong> instead, which Entra sends by name in a <code>roles</code> claim.</p>
+<ol>
+<li><strong>App registrations &gt; New registration</strong>, single tenant.<ul>
+<li>Redirect URIs: platform <strong>Web</strong>, <code>https://moat.example.com/oidccallback</code> and
+  <code>https://moat.example.com/logout</code> (Entra only returns to a registered URI after logout)</li>
+<li><strong>Certificates &amp; secrets</strong>: create a client secret</li>
+</ul>
+</li>
+<li><strong>App roles</strong>: create <code>moat-viewer</code>, <code>moat-privileged</code> and <code>moat-administrator</code> (allowed member types
+   <strong>Users/Groups</strong>; the <em>Value</em> is what Moat matches).</li>
+<li><strong>Enterprise applications &gt; Moat &gt; Users and groups</strong>: assign users or groups to the app roles. Turn on
+   <strong>Assignment required</strong> under <em>Properties</em> so only assigned users can sign in.</li>
+<li>Configure Moat:</li>
+</ol>
+<pre><code class="language-yaml">oidc.issuer: https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0   # the tenant id, not /common
+oidc.client_id: &lt;application (client) id&gt;
+oidc.client_secret: &quot;$OIDC_CLIENT_SECRET&quot;
+oidc.role_claim: roles
+</code></pre>
+<p>Staff signed in to Microsoft 365 on the same browser go straight through. Entra's <em>Seamless SSO</em> or
+Windows/macOS platform SSO removes the prompt on managed devices too; that is set up in Entra, not in Moat.</p>
+<h3 id="keycloak">Keycloak</h3>
+<ol>
+<li>Create the groups <code>moat-viewer</code>, <code>moat-privileged</code> and <code>moat-administrator</code> and add users.</li>
+<li>Create an OpenID Connect client with <strong>Client authentication</strong> on and the <strong>Standard flow</strong>, with the
+   sign-in redirect URI as a <em>Valid redirect URI</em> and the sign-out one as a <em>Valid post logout redirect URI</em>.</li>
+<li>On the client's dedicated scope add a <strong>Group Membership</strong> mapper: <em>Token Claim Name</em> <code>groups</code>,
+   <em>Full group path</em> <strong>off</strong>, <em>Add to ID token</em> and <em>Add to userinfo</em> <strong>on</strong>.</li>
+<li>Set <code>oidc.issuer</code> to <code>https://&lt;keycloak-host&gt;/realms/&lt;realm&gt;</code>, and <code>oidc.client_id</code> / <code>oidc.client_secret</code>
+   to the client's credentials.</li>
+</ol>
+<h3 id="running-locally">Running locally</h3>
+<p>One script per IdP runs the UI from the repo on a fresh database. Stop anything on port 8000 first, then open
+http://127.0.0.1:8000 (not localhost: the login cookie is set on the redirect URI's host).</p>
+<table>
+<thead>
+<tr>
+<th>IdP</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keycloak</td>
+<td><code>./scripts/run_local_keycloak.sh</code>, then log in as <code>bob</code> (viewer), <code>alice</code> (privileged) or <code>demo</code> (administrator)</td>
+</tr>
+<tr>
+<td>Okta</td>
+<td><code>OIDC_ISSUER=https://&lt;org&gt;.okta.com/oauth2/default OIDC_CLIENT_ID=... OIDC_CLIENT_SECRET=... ./scripts/run_local_okta.sh</code></td>
+</tr>
+</tbody>
+</table>
+<p>For Okta, register <code>http://127.0.0.1:8000/oidccallback</code> and <code>http://127.0.0.1:8000/logout</code> with the
+app as above. The Keycloak dev realm <code>docker/keycloak/moat_realm.json</code> is already set up to the contract; its
+login theme in <code>docker/keycloak/themes/moat</code> is for local development only.</p>
 
 
 
