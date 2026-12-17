@@ -1,6 +1,10 @@
 from typing import Tuple
 import re
 
+
+class ScimGroupConflictError(Exception):
+    """Raised when a SCIM Group conflicts with an existing externalId or fq_name."""
+
 from app_logger import Logger, get_logger
 from models import PrincipalGroupDbo, PrincipalGroupMemberDbo
 from .scim_config import ScimConfig
@@ -43,6 +47,7 @@ class ScimGroupsService(ScimServiceBase):
     @staticmethod
     def create_group(session, scim_payload: dict) -> PrincipalGroupDbo:
         principal_group: PrincipalGroupDbo = ScimGroupsService.update_group(
+            session=session,
             scim_payload=scim_payload,
             principal_group=PrincipalGroupDbo(),
         )
@@ -64,10 +69,38 @@ class ScimGroupsService(ScimServiceBase):
     def update_group(
         principal_group: PrincipalGroupDbo,
         scim_payload: dict,
+        session=None,
     ) -> PrincipalGroupDbo:
-        principal_group.fq_name = ScimServiceBase._get_jsonpath_attribute(
+        fq_name = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.group_fq_name_jsonpath
         )
+        external_id = scim_payload.get("externalId")
+
+        if session is not None:
+            external_query = session.query(PrincipalGroupDbo).filter(
+                PrincipalGroupDbo.external_id == external_id
+            )
+            fq_name_query = session.query(PrincipalGroupDbo).filter(
+                PrincipalGroupDbo.fq_name == fq_name
+            )
+            if principal_group.principal_group_id is not None:
+                external_query = external_query.filter(
+                    PrincipalGroupDbo.principal_group_id != principal_group.principal_group_id
+                )
+                fq_name_query = fq_name_query.filter(
+                    PrincipalGroupDbo.principal_group_id != principal_group.principal_group_id
+                )
+
+            if external_id is not None and external_query.first() is not None:
+                raise ScimGroupConflictError(
+                    f"Group with externalId {external_id} already exists"
+                )
+            if fq_name is not None and fq_name_query.first() is not None:
+                raise ScimGroupConflictError(
+                    f"Group with fq_name {fq_name} already exists"
+                )
+
+        principal_group.fq_name = fq_name
 
         principal_group.source_uid = ScimServiceBase._get_jsonpath_attribute(
             scim_payload, scim_config.group_source_uid_jsonpath

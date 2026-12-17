@@ -46,12 +46,17 @@ def test_get_groups_with_pagination(flask_test_client: FlaskClient):
     }
 
     for i in range(0, 10):
-        flask_test_client.post(
+        unique_group_payload = scim_payload | {
+            "externalId": f"APP_DEVELOPERS_GL_{i}",
+            "displayName": f"APP_DEVELOPERS_GL_{i}",
+        }
+        response = flask_test_client.post(
             "/api/scim/v2/Groups",
-            data=json.dumps(scim_payload),
+            data=json.dumps(unique_group_payload),
             content_type="application/json",
             headers={"Authorization": "Bearer scim-token"},
         )
+        assert response.status_code == 201
 
     response = flask_test_client.get(
         "/api/scim/v2/Groups?startIndex=1&count=2",

@@ -290,7 +290,7 @@ def test_update_group(flask_test_client: FlaskClient, database_empty: Database):
 
 
 def test_update_group_not_found(flask_test_client: FlaskClient):
-    group_id: str = "c0835e00-1859-4927-8293-e2fd064fda0a"
+    group_id: str = "d0835e00-1859-4927-8293-e2fd064fda0a"
     response = flask_test_client.put(
         f"/api/scim/v2/Groups/{group_id}",
         data=json.dumps({}),
@@ -298,9 +298,13 @@ def test_update_group_not_found(flask_test_client: FlaskClient):
         headers={"Authorization": "Bearer scim-token"},
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 404
     assert response.headers["Content-Type"] == "application/scim+json"
-    assert response.json["id"]
+    assert response.json == {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+        "detail": f"Group with ID {group_id} not found",
+        "status": 404,
+    }
 
 
 def test_delete_group(flask_test_client: FlaskClient):

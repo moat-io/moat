@@ -43,6 +43,11 @@
 - **Without OIDC the UI no longer gives everyone administrator access.** Everyone starts as a viewer; the Admin pages
   and downloads need the privileged or administrator role, chosen in the role menu with the key in `oidc.role_key`.
   Set `MOAT_ROLE_KEY` (or `oidc.role_key`) on deployments without OIDC; while it is unset, everyone stays a viewer.
+## 0.35.1
+
+### Fixes
+
+- SCIM User and Group resources now use Moat-generated UUID4 values for `id` on POST, consistently resolve GET, PUT, and DELETE paths by `source_uid`, and return `409` for duplicate `externalId` or fully qualified name values. PUT requests for missing resources now return `404`.
 
 ## 0.35.0
 
