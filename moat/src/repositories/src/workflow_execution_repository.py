@@ -63,6 +63,38 @@ class WorkflowExecutionRepository(RepositoryBase):
         )
 
     @staticmethod
+    def fail_running_executions(
+        session, workflow_name: str, exclude_id: int, error: str
+    ) -> list[int]:
+        """Mark other running executions of workflow_name, and their running steps, as failed; returns their ids."""
+        ids: list[int] = list(
+            session.scalars(
+                select(WorkflowExecutionDbo.id).where(
+                    WorkflowExecutionDbo.workflow_name == workflow_name,
+                    WorkflowExecutionDbo.status == "running",
+                    WorkflowExecutionDbo.id != exclude_id,
+                )
+            ).all()
+        )
+        if not ids:
+            return ids
+        now: datetime = datetime.now(timezone.utc)
+        session.execute(
+            update(WorkflowStepExecutionDbo)
+            .where(
+                WorkflowStepExecutionDbo.workflow_execution_id.in_(ids),
+                WorkflowStepExecutionDbo.status == "running",
+            )
+            .values(status="failure", error=error, completed_at=now)
+        )
+        session.execute(
+            update(WorkflowExecutionDbo)
+            .where(WorkflowExecutionDbo.id.in_(ids))
+            .values(status="failure", error=error, completed_at=now)
+        )
+        return ids
+
+    @staticmethod
     def get_active_queued_execution_id(
         session, workflow_name: str, created_after: datetime
     ) -> int | None:

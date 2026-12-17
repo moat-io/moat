@@ -283,6 +283,21 @@ class WorkflowRunner:
                 )
         return None
 
+    def _fail_interrupted(self, name: str, execution_id: int) -> None:
+        """
+        Under the workflow lock no other run of name can be alive (the lock dies with its process),
+        so any other running row was interrupted, e.g. by a worker restart, and would never finish.
+        """
+        with self.database.Session.begin() as session:
+            interrupted: list[int] = WorkflowExecutionRepository.fail_running_executions(
+                session=session,
+                workflow_name=name,
+                exclude_id=execution_id,
+                error="run interrupted",
+            )
+        if interrupted:
+            logger.warning(f"Workflow {name}: marked interrupted executions {interrupted} as failed")
+
     def run(
         self, name: str, trigger_type: str = "manual", execution_id: int | None = None
     ) -> bool:
@@ -301,6 +316,7 @@ class WorkflowRunner:
             created_inline = True
 
         with WorkflowExecutionRepository.workflow_lock(self.database, name):
+            self._fail_interrupted(name, execution_id)
             if not created_inline:
                 existing_terminal_status: str | None = self._prepare_execution(
                     name=name, execution_id=execution_id

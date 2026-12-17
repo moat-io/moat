@@ -1,5 +1,12 @@
 # Release Notes
 
+## 0.36.1
+
+### Fixes
+
+- Workflow runs interrupted by a worker restart (or a killed Kubernetes Job) no longer stay `running` forever: the
+  next run of the same workflow marks them, and their running steps, as `failure` with the error `run interrupted`.
+
 ## 0.36.0
 
 ### Features
