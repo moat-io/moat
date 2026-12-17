@@ -968,6 +968,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#0351" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.35.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.35.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#0350" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1052,7 +1080,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes" class="md-nav__link">
+  <a href="#fixes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1080,7 +1108,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#fixes_1" class="md-nav__link">
+  <a href="#fixes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1180,7 +1208,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes_2" class="md-nav__link">
+  <a href="#fixes_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1263,7 +1291,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes_3" class="md-nav__link">
+  <a href="#fixes_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1485,6 +1513,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#0351" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.35.1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.35.1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fixes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#0350" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1569,7 +1625,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes" class="md-nav__link">
+  <a href="#fixes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1597,7 +1653,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#fixes_1" class="md-nav__link">
+  <a href="#fixes_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1697,7 +1753,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes_2" class="md-nav__link">
+  <a href="#fixes_3" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1780,7 +1836,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixes_3" class="md-nav__link">
+  <a href="#fixes_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixes
@@ -1996,6 +2052,11 @@
 
 
 <h1 id="release-notes">Release Notes</h1>
+<h2 id="0351">0.35.1</h2>
+<h3 id="fixes">Fixes</h3>
+<ul>
+<li>SCIM User and Group resources now use Moat-generated UUID4 values for <code>id</code> on POST, consistently resolve GET, PUT, and DELETE paths by <code>source_uid</code>, and return <code>409</code> for duplicate <code>externalId</code> or fully qualified name values. PUT requests for missing resources now return <code>404</code>.</li>
+</ul>
 <h2 id="0350">0.35.0</h2>
 <h3 id="features">Features</h3>
 <ul>
@@ -2032,14 +2093,14 @@
 <li>The Workflows runs table now refreshes itself every two minutes. It used to refresh
   every 5 seconds while a run was queued or running and every 30 seconds otherwise.</li>
 </ul>
-<h3 id="fixes">Fixes</h3>
+<h3 id="fixes_1">Fixes</h3>
 <ul>
 <li><strong>Principal detail drawer</strong>: it now dims the page and closes on a click outside, like
   the policy drawer. Loading the principal's details re-initialised Flowbite, which
   replaced the open drawer and removed its backdrop.</li>
 </ul>
 <h2 id="0331">0.33.1</h2>
-<h3 id="fixes_1">Fixes</h3>
+<h3 id="fixes_2">Fixes</h3>
 <ul>
 <li>Existing principals and groups with a NULL <code>source_uid</code> are assigned a UUID by
   a database migration.</li>
@@ -2107,7 +2168,7 @@
 <li>Per-request OPA client logging (request payloads and responses) moved from <code>INFO</code> to
   <code>DEBUG</code>, so a policy evaluation no longer writes a log line per batch request.</li>
 </ul>
-<h3 id="fixes_2">Fixes</h3>
+<h3 id="fixes_3">Fixes</h3>
 <ul>
 <li><strong>Duplicate results from overlapping evaluations</strong>: an <code>evaluate-policy</code> CLI run
   overlapping a workflow evaluation could insert duplicate rows. Evaluations, rollbacks
@@ -2202,7 +2263,7 @@
   headers, a rows-per-page selector, a density toggle, loading indicators, skeleton
   rows and proper empty states; <code>/</code> focuses search and <code>Esc</code> clears it.</li>
 </ul>
-<h3 id="fixes_3">Fixes</h3>
+<h3 id="fixes_4">Fixes</h3>
 <ul>
 <li><strong>User entitlements API returned 500</strong> (<code>GET /api/entitlements/v1/users</code>). It passed
   <code>source_type</code> to a repository method that did not accept it. As this is the only
