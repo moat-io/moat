@@ -1,10 +1,10 @@
 #!/bin/bash
 # Run the moat UI from the repo with the OIDC login switched on (moat/config/config.oidc.yaml), against the
 # shared stack's postgres (5432) and keycloak (8080). Keycloak only imports the realm file on its first start,
-# so the moat roles, the `roles` claim mapper and the demo users' roles are pushed into the running realm.
+# so the moat groups, the `groups` claim mapper and the demo users' groups are pushed into the running realm.
 # Moat's own database starts from scratch every time: a new postgres on 5433 (scripts/start_local.sh), migrated and
 # seeded from this checkout, so the shared testdb on 5432 is never touched.
-#   ./scripts/start_local_with_oidc.sh
+#   ./scripts/run_local_keycloak.sh
 # then open http://127.0.0.1:8000 (not localhost - the login cookie is set on the redirect_uri host) and log in as
 #   bob (viewer), alice (privileged) or demo (administrator)
 set -euo pipefail
@@ -42,25 +42,25 @@ admin_token=$(curl -sf "$KEYCLOAK/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
   | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
 
-# only the moat roles, moat-client and the users holding them; the rest of the realm is left alone
+# only the moat groups, moat-client and the users in them; the rest of the realm is left alone
 import_file=$(mktemp)
 python3 - "$REALM_FILE" > "$import_file" <<'EOF'
 import json, sys
 realm = json.load(open(sys.argv[1]))
-roles = [r for r in realm["roles"]["realm"] if r["name"].startswith("moat-")]
-names = {r["name"] for r in roles}
+groups = [g for g in realm["groups"] if g["name"].startswith("moat-")]
+paths = {g["path"] for g in groups}
 print(json.dumps({
     "ifResourceExists": "OVERWRITE",
-    "roles": {"realm": roles},
+    "groups": groups,
     "clients": [c for c in realm["clients"] if c["clientId"] == "moat-client"],
-    "users": [u for u in realm["users"] if names & set(u.get("realmRoles", []))],
+    "users": [u for u in realm["users"] if paths & set(u.get("groups", []))],
 }))
 EOF
 curl -sf -X POST "$KEYCLOAK/admin/realms/moat/partialImport" \
   -H "Authorization: Bearer $admin_token" -H "Content-Type: application/json" \
   --data @"$import_file" >/dev/null
 rm "$import_file"
-echo "keycloak realm moat has the moat roles"
+echo "keycloak realm moat has the moat groups"
 
 # the moat login theme: copied in so a keycloak built before it existed shows it too (start-dev does not cache themes)
 ENGINE=$(command -v podman >/dev/null && echo podman || echo docker)

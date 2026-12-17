@@ -1,5 +1,48 @@
 # Release Notes
 
+## 0.36.0
+
+### Features
+
+- **OIDC login for the UI** (optional, `oidc.enabled`): works with any OIDC provider; Keycloak, Okta and
+  Microsoft Entra ID are documented. Signed-out users are redirected straight to the IdP and Moat never asks for a
+  password, so users with an IdP session are signed in without a prompt. Logging out ends the IdP session and lands
+  on a new Moat sign-in page. APIs under `/api/` keep their own authentication.
+- **Viewer, privileged and administrator roles**, enforced on the server: viewer sees everything outside the Admin
+  menu without downloads, privileged adds CSV/bundle downloads and the Admin pages, administrator gets everything.
+  The Admin menu and download buttons are hidden from roles without them.
+- **Roles from IdP groups**: membership of `moat-viewer`, `moat-privileged` or `moat-administrator`, read from a
+  `groups` claim (Okta, Keycloak) or a `roles` claim (Entra ID app roles). A user with none is refused with a 403
+  that names the roles to ask for.
+- **Role menu** at the top of every page: a user with several roles starts with the highest and can switch between
+  them.
+- **Group changes reach Moat within 15 minutes**: a signed-in user is re-checked silently with the IdP, and an
+  ended IdP session starts an ordinary sign-in instead of an error.
+- UI errors (403, 404, ...) render as a page instead of JSON.
+- `scripts/run_local_keycloak.sh` and `scripts/run_local_okta.sh` run the UI from the repo with the login on, and
+  `docs/oidc.md` walks through testing with Keycloak and a free Okta org.
+
+### Configuration Changes
+
+- New `oidc.*` settings: `enabled`, `issuer`, `client_id`, `client_secret`, `redirect_uri`, `scopes`,
+  `role_claim` (space separated, default `groups roles`), `viewer_role`, `privileged_role` and
+  `administrator_role` (the IdP group or app role names), `session_refresh_seconds` (default 900, `0` never) and
+  `role_key`.
+- `config.yaml` and `config.docker.yaml` add the `oidc.*` block with the login off and
+  `oidc.role_key: "$MOAT_ROLE_KEY"`.
+- New `config.oidc.yaml`, `config.oidc.local.yaml` and `config.oidc.okta.local.yaml` switch the login on for local
+  runs.
+- The Keycloak dev realm (`docker/keycloak/moat_realm.json`) adds the `moat-*` groups, a `groups` claim mapper for
+  `moat-client` and a Moat login theme.
+- The config loader accepts unquoted `true` / `false`.
+- New dependency: `flask-pyoidc`.
+
+### Breaking Changes
+
+- **Without OIDC the UI no longer gives everyone administrator access.** Everyone starts as a viewer; the Admin pages
+  and downloads need the privileged or administrator role, chosen in the role menu with the key in `oidc.role_key`.
+  Set `MOAT_ROLE_KEY` (or `oidc.role_key`) on deployments without OIDC; while it is unset, everyone stays a viewer.
+
 ## 0.35.0
 
 ### Features

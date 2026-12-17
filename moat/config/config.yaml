@@ -4,7 +4,7 @@ flask.secret_key: "$FLASK_SECRET_KEY"
 flask.environment: "Development"
 
 # UI login. When disabled there is no login and every user is an administrator.
-# Roles come from the role_claim in the ID token / userinfo:
+# Roles come from IdP groups (Okta, Keycloak) or app roles (Entra ID), listed in the role_claim claims:
 #   viewer: everything outside Admin, no downloads
 #   privileged: viewer + downloads + Admin pages
 #   administrator: everything
@@ -14,10 +14,12 @@ oidc.client_id: moat-client
 oidc.client_secret: "$OIDC_CLIENT_SECRET"
 oidc.redirect_uri: http://127.0.0.1:8000/oidccallback
 oidc.scopes: openid profile email
-oidc.role_claim: roles
+oidc.role_claim: groups roles
 oidc.viewer_role: moat-viewer
 oidc.privileged_role: moat-privileged
 oidc.administrator_role: moat-administrator
+# without OIDC everyone starts as a viewer; this key unlocks privileged and administrator in the UI
+oidc.role_key: "$MOAT_ROLE_KEY"
 
 database.protocol: "postgresql+psycopg"
 database.user: "test_user"

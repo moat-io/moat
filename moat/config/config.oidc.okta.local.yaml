@@ -1,0 +1,10 @@
+config.base: moat/config/config.oidc.local.yaml
+
+# your Okta org's app, used by ./scripts/run_local_okta.sh
+oidc.issuer: "$OIDC_ISSUER"
+oidc.client_id: "$OIDC_CLIENT_ID"
+oidc.role_claim: groups
+# the default authorization server needs a groups scope and a groups claim (docs/oidc.md, step 4)
+oidc.scopes: openid profile email groups
+oidc.viewer_role: "moat-viewer"
+

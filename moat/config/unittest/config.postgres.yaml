@@ -5,6 +5,8 @@ common.super_secret: "https:/domain?username=$FLASK_SECRET_KEY"
 logger.root_level: "INFO"
 
 flask.secret_key: "$FLASK_SECRET_KEY"
+# lets the view tests switch to administrator (no OIDC in tests)
+oidc.role_key: unittest-role-key
 
 database.protocol: "postgresql+psycopg"
 database.user: "postgres"
