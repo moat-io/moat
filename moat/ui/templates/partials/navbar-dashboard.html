@@ -20,6 +20,52 @@
               Toggle dark mode
               <div class="tooltip-arrow" data-popper-arrow></div>
           </div>
+          {% if oidc_enabled %}
+          <span class="ml-3 text-sm text-gray-700 dark:text-gray-300">{{ user_name }}</span>
+          {% endif %}
+          {# with OIDC only the roles the IdP grants, and only when there is a choice; without OIDC every role, the higher ones behind oidc.role_key #}
+          {% set role_choices = user_roles | sort if oidc_enabled else Role | list %}
+          {% if not oidc_enabled or role_choices | length > 1 %}
+          <form method="post" action="{{ url_for('select_role') }}" class="flex items-center gap-2 ml-3" data-role-form>
+            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+            <label for="role-select" class="sr-only">Role</label>
+            {# autocomplete off: browsers otherwise restore the last choice on reload, not the role in effect #}
+            <select id="role-select" name="role" autocomplete="off"
+                    class="py-1.5 pl-2 pr-8 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+              {% for role in role_choices %}
+              <option value="{{ role.name }}" {% if role == user_role %}selected{% endif %}
+                      {% if role not in user_roles %}disabled title="Set oidc.role_key to unlock this role"{% endif %}>{{ role.name | title }}</option>
+              {% endfor %}
+            </select>
+            {% if not oidc_enabled %}
+            <label for="role-key" class="sr-only">Role key</label>
+            <input id="role-key" type="password" name="key" placeholder="Role key" autocomplete="off" hidden
+                   class="w-32 py-1.5 px-2 text-sm text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+            <button type="submit" hidden
+                    class="px-3 py-1.5 text-sm font-medium text-white rounded-lg bg-primary-700 hover:bg-primary-800 focus:ring-4 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800">Switch</button>
+            {% endif %}
+          </form>
+          <script>
+            // switching needs no key, except to a higher role without OIDC: then ask for it first
+            (() => {
+              const form = document.querySelector('[data-role-form]');
+              const key = form.querySelector('[name="key"]');
+              form.querySelector('select').addEventListener('change', (event) => {
+                if (key && event.target.value !== 'VIEWER') {
+                  key.hidden = false;
+                  form.querySelector('button').hidden = false;
+                  key.required = true;
+                  key.focus();
+                } else {
+                  form.submit();
+                }
+              });
+            })();
+          </script>
+          {% endif %}
+          {% if oidc_enabled %}
+          <a href="{{ url_for('logout') }}" class="ml-3 text-sm font-medium text-primary-700 hover:underline dark:text-primary-500">Log out</a>
+          {% endif %}
         </div>
     </div>
   </div>

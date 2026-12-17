@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+{% include 'partials/head.html' %}
+<body class="bg-gray-50 dark:bg-gray-900">
+<main class="flex flex-col items-center justify-center min-h-screen px-6 py-8">
+    <a href="/" class="flex items-center mb-8 text-2xl font-semibold font-mono text-gray-900 dark:text-white">
+        <img src="{{ url_for('static', filename='images/logo-moat.png') }}" class="h-8 mr-3" alt="">
+        Moat
+    </a>
+    <div class="w-full max-w-lg p-6 bg-white rounded-lg shadow-sm dark:bg-gray-800">
+        <p class="text-sm font-semibold text-primary-700 dark:text-primary-500">Error {{ code }}</p>
+        <h1 class="mt-2 text-2xl font-bold text-gray-900 dark:text-white">{{ title }}</h1>
+        <p class="mt-4 text-base text-gray-500 dark:text-gray-400">{{ description }}</p>
+        {% if oidc_enabled and user_name %}
+        <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            Signed in as <span class="font-semibold text-gray-900 dark:text-white">{{ user_name }}</span>{% if g.get('user_role') %} ({{ g.user_role.name | lower }}){% endif %}
+        </p>
+        {% endif %}
+        <div class="flex flex-wrap items-center gap-3 mt-6">
+            {% if g.get('user_role') %}
+            <a href="/"
+               class="inline-flex items-center px-3 py-2 text-sm font-medium text-center text-white rounded-lg bg-primary-700 hover:bg-primary-800 focus:ring-4 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800">
+                Back to Moat
+            </a>
+            {% endif %}
+            {% if oidc_enabled and user_name %}
+            <a href="{{ url_for('logout') }}"
+               class="inline-flex items-center px-3 py-2 text-sm font-medium text-center text-gray-900 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 focus:ring-4 focus:ring-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-700 dark:focus:ring-gray-700">
+                Log out and use another account
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

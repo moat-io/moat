@@ -22,10 +22,11 @@ from views import (
     root_bp,
 )
 from app_config import AppConfigModelBase
+from auth import init_ui_auth
 from app_logger import Logger, get_logger
 from events import EventLogger, EventDto
 from database import Database
-from flask import Flask, g, request, jsonify
+from flask import Flask, g, request, jsonify, render_template
 from flask_smorest import Api
 from werkzeug.exceptions import HTTPException
 
@@ -98,6 +99,16 @@ def create_app(database: Database | None = None) -> Flask:
 
     @flask_app.errorhandler(HTTPException)
     def handle_exception(e):
+        # people in a browser get a page; API clients keep the JSON error below
+        if not request.path.startswith(("/api/", "/healthz")):
+            title: str = {403: "Access denied", 404: "Page not found"}.get(e.code, e.name)
+            return (
+                render_template(
+                    "views/error.html", code=e.code, title=title, description=e.description
+                ),
+                e.code,
+            )
+
         api_error: dict = {
             "detail": e.description,
             "status": f"{e.code}",
@@ -122,6 +133,9 @@ def create_app(database: Database | None = None) -> Flask:
         logger.info(
             f"{g.request_id} - Started request {request.remote_addr} {request.method}:{request.full_path}"
         )
+
+    # registered after before_request above so g is populated first
+    init_ui_auth(flask_app)
 
     @flask_app.after_request
     def after_request(response):

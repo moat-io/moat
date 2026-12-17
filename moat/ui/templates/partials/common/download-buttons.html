@@ -5,6 +5,7 @@
   page on screen).
 #}
 {% macro download_csv_button(prefix, download_url, query_state, out_of_band=False) %}
+{% if user_role >= Role.PRIVILEGED %}
 <a id="{{ prefix }}-download-csv"
    {% if out_of_band %}hx-swap-oob="true"{% endif %}
    href="{{ query_state.download_url(download_url) }}"
@@ -16,4 +17,5 @@
     </svg>
     Download CSV
 </a>
+{% endif %}
 {% endmacro %}

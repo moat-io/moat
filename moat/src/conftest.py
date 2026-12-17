@@ -79,4 +79,7 @@ def flask_app(database_empty: Database) -> Generator[Flask, Any, None]:
 
 @pytest.fixture(scope="module")
 def flask_test_client(flask_app: Flask) -> FlaskClient:
-    return flask_app.test_client()
+    client: FlaskClient = flask_app.test_client()
+    # without OIDC everyone starts as a viewer; the view tests cover the administrator's pages
+    client.post("/role", data={"role": "ADMINISTRATOR", "key": "unittest-role-key"})
+    return client

@@ -31,5 +31,6 @@ nav:
       - Configuration Properties: config/properties.md
       - Monitoring, Events & Webhooks: deployment/monitoring.md
   - Developer Setup: developer_setup.md
+  - OIDC: oidc.md
   - Extending Moat: extensions.md
   - Release Notes: release_notes.md

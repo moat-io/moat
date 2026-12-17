@@ -1,6 +1,7 @@
 {
   "id" : "moat",
   "realm" : "moat",
+  "loginTheme" : "moat",
   "notBefore" : 0,
   "defaultSignatureAlgorithm" : "RS256",
   "revokeRefreshToken" : false,
@@ -337,7 +338,33 @@
       "moat-api-client" : [ ]
     }
   },
-  "groups" : [ ],
+  "groups" : [ {
+    "id" : "moat-viewer",
+    "name" : "moat-viewer",
+    "path" : "/moat-viewer",
+    "subGroups" : [ ],
+    "attributes" : { },
+    "realmRoles" : [ ],
+    "clientRoles" : { }
+  },
+  {
+    "id" : "moat-privileged",
+    "name" : "moat-privileged",
+    "path" : "/moat-privileged",
+    "subGroups" : [ ],
+    "attributes" : { },
+    "realmRoles" : [ ],
+    "clientRoles" : { }
+  },
+  {
+    "id" : "moat-administrator",
+    "name" : "moat-administrator",
+    "path" : "/moat-administrator",
+    "subGroups" : [ ],
+    "attributes" : { },
+    "realmRoles" : [ ],
+    "clientRoles" : { }
+  } ],
   "defaultRole" : {
     "id" : "e0ab5d9f-b3cb-4941-9749-c25619c52230",
     "name" : "default-roles-moat",
@@ -397,7 +424,7 @@
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
     "notBefore" : 0,
-    "groups" : [ ]
+    "groups" : [ "/moat-privileged" ]
   }, {
     "id" : "anne",
     "username" : "anne",
@@ -437,7 +464,7 @@
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
     "notBefore" : 0,
-    "groups" : [ ]
+    "groups" : [ "/moat-viewer" ]
   }, {
     "id" : "demo",
     "username" : "demo",
@@ -457,7 +484,7 @@
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
     "notBefore" : 0,
-    "groups" : [ ]
+    "groups" : [ "/moat-administrator" ]
   }, {
     "id" : "frank",
     "username" : "frank",
@@ -730,6 +757,20 @@
     "authenticationFlowBindingOverrides" : { },
     "fullScopeAllowed" : true,
     "nodeReRegistrationTimeout" : -1,
+    "protocolMappers" : [ {
+      "id" : "moat-client-groups",
+      "name" : "groups",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-group-membership-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "full.path" : "false",
+        "userinfo.token.claim" : "true",
+        "id.token.claim" : "true",
+        "access.token.claim" : "false",
+        "claim.name" : "groups"
+      }
+    } ],
     "defaultClientScopes" : [ "web-origins", "acr", "roles", "profile", "basic", "email" ],
     "optionalClientScopes" : [ "address", "phone", "organization", "offline_access", "microprofile-jwt" ]
   }, {

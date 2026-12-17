@@ -1,0 +1,4 @@
+config.base: moat/config/config.oidc.yaml
+
+# the fresh postgres from scripts/start_local.sh, used by ./scripts/run_local_keycloak.sh
+database.port: "5433"

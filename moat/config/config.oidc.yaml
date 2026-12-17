@@ -1,0 +1,4 @@
+config.base: moat/config/config.yaml
+
+# config.yaml with the UI login switched on
+oidc.enabled: "true"
