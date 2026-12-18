@@ -1,5 +1,14 @@
 # Release Notes
 
+## 0.39.0
+
+### Features
+
+- The principal detail drawer is redesigned as cards: a header with the principal's initials, name, email, status
+  and source, then separate cards for identity details, record details, attributes and attribute history.
+- Identifiers (external ID, Moat user ID, Entra object ID) are shown in a monospace font so they read and copy exactly.
+- Attribute history leads with the relative time ("3 hours ago") and shows the full timestamp beneath it.
+- A principal with no attributes or no attribute history shows a message instead of an empty section.
 
 ## 0.38.0
 
