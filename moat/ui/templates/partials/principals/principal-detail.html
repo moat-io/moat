@@ -2,158 +2,100 @@
 {% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
 {% from "partials/common/badge.html" import badge %}
 
-<div class="space-y-6">
-    <div>
-        <h4 class="text-base font-semibold text-gray-900 dark:text-white">
-            {{ principal.first_name }} {{ principal.last_name }}
-        </h4>
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ principal.user_name }}</p>
+{% set identity = [('User name', principal.user_name, false), ('External ID', principal.external_id, true), ('Moat user ID', principal.source_uid, true)] %}
+{% set identity = identity + [('Trino username', principal.trino_username, false)] if principal.trino_username is not none else identity %}
+{% set identity = identity + [('Entra object ID', principal.entra_object_id, true)] if principal.entra_object_id is not none else identity %}
+{% set identity = identity + [('Redshift username', principal.redshift_username, false)] if principal.redshift_username is not none else identity %}
 
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 mt-4 text-sm">
-            <div>
-                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Email</dt>
-                <dd class="mt-0.5 text-gray-900 break-all dark:text-white">{{ principal.email or '-' }}</dd>
-            </div>
-            <div>
-                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Source</dt>
-                <dd class="mt-0.5 text-gray-900 dark:text-white">{{ principal.source_type }}</dd>
-            </div>
-            <div>
-                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Status</dt>
-                <dd class="mt-0.5">
-                    {% if principal.active %}
-                    {{ badge('Active', 'green') }}
-                    {% else %}
-                    {{ badge('Inactive', 'red') }}
-                    {% endif %}
-                </dd>
-            </div>
-            <div>
-                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">User name</dt>
-                <dd class="mt-0.5 text-gray-900 break-all dark:text-white">{{ principal.user_name or '-' }}</dd>
-            </div>
-        </dl>
-    </div>
+{% set card = "bg-white border border-gray-200 rounded-lg shadow-xs dark:bg-gray-800 dark:border-gray-700" %}
+{% set card_title = "px-4 py-3 text-sm font-semibold text-gray-900 border-b border-gray-200 bg-gray-50 rounded-t-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" %}
+{% set lbl = "text-xs text-gray-500 dark:text-gray-400" %}
+{% set val = "mt-0.5 text-sm text-gray-900 dark:text-white" %}
 
-    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
-        <h5 class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Identity details</h5>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">External ID</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.external_id or '-' }}</dd>
-            </div>
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Moat user ID</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.source_uid or '-' }}</dd>
-            </div>
-            {% if principal.trino_username is not none %}
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Trino username</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.trino_username }}</dd>
-            </div>
-            {% endif %}
-            {% if principal.entra_object_id is not none %}
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Entra object ID</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.entra_object_id }}</dd>
-            </div>
-            {% endif %}
-            {% if principal.redshift_username is not none %}
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Redshift username</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.redshift_username }}</dd>
-            </div>
-            {% endif %}
-        </dl>
-    </div>
+{% macro full_time(time) %}<span class="full-timestamp" data-time="{{ time.isoformat() }}"></span>{% endmacro %}
+{% macro ago(time) %}<span class="timeago" data-time="{{ time.isoformat() }}"></span>{% endmacro %}
 
-    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
-        <h5 class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Record details</h5>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Created</dt>
-                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
-                    <span class="full-timestamp" data-time="{{ principal.record_created_date.isoformat() }}"></span>
-                    <span class="block text-gray-500 dark:text-gray-400">
-                        <span class="timeago" data-time="{{ principal.record_created_date.isoformat() }}"></span>
-                    </span>
-                </dd>
-            </div>
-            <div>
-                <dt class="text-gray-500 dark:text-gray-400">Updated</dt>
-                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
-                    <span class="full-timestamp" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
-                    <span class="block text-gray-500 dark:text-gray-400">
-                        <span class="timeago" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
-                    </span>
-                </dd>
-            </div>
-        </dl>
-    </div>
-
-    <div>
-        <h5 class="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Attributes</h5>
-        <div class="flex flex-wrap">
-            {{ attribute_pill_list(principal.attributes) }}
+<div class="space-y-4">
+    <div class="{{ card }} p-5 flex items-center gap-4">
+        <div class="flex items-center justify-center flex-shrink-0 w-14 h-14 text-lg font-semibold rounded-lg bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200" aria-hidden="true">
+            {{ (principal.first_name or principal.user_name or '?')[:1] | upper }}{{ (principal.last_name or '')[:1] | upper }}
+        </div>
+        <div class="flex-1 min-w-0">
+            <h4 class="text-xl font-semibold text-gray-900 dark:text-white">{{ principal.first_name }} {{ principal.last_name }}</h4>
+            <p class="text-sm text-gray-500 break-all dark:text-gray-400">{{ principal.email or 'No email' }}</p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-y-1">
+            {% if principal.active %}{{ badge('Active', 'green') }}{% else %}{{ badge('Inactive', 'red') }}{% endif %}
+            {% if principal.source_type %}{{ badge(principal.source_type, 'gray') }}{% endif %}
         </div>
     </div>
 
-    <div>
-        <h5 class="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Attribute history</h5>
-    <div class="flex flex-col">
-        <div class="overflow-x-auto overflow-y-auto">
-            <div class="inline-block min-w-full align-middle">
-                <div class="overflow-hidden shadow-sm">
-                    <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-600">
-                        <thead class="bg-gray-100 dark:bg-gray-700">
-                        <tr>
-                            <th scope="col"
-                                class="p-4 text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400"
-                            >
-                                <div class="flex items-center">
-                                    Timestamp
-                                </div>
-                            </th>
-                            <th scope="col"
-                                class="p-4 text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">
-                                Change Type
-                            </th>
-                            <th scope="col"
-                                class="p-4 text-xs font-medium text-left text-gray-500 uppercase dark:text-gray-400">
-                                Attributes
-                            </th>
-                        </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
-                        {% for item in history %}
-                            <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
-                                <td class="p-4 text-sm font-normal text-gray-500 whitespace-nowrap dark:text-gray-400">
-                                    <div class="text-base font-semibold text-gray-900 dark:text-white">
-                                        <span class="full-timestamp" data-time="{{ item.history_record_created_date.isoformat() }}"></span>
-                                    </div>
-                                    <div class="text-sm font-normal text-gray-500 dark:text-gray-400">
-                                        <span class="timeago" data-time="{{ item.history_record_created_date.isoformat() }}"></span>
-                                    </div>
-                                </td>
-                                <td class="p-4 whitespace-nowrap">
-                                    {% if item.history_change_operation == "I" %}
-                                        {{ badge('Added', 'green') }}
-                                    {% elif item.history_change_operation == "U" %}
-                                        {{ badge('Updated', 'yellow') }}
-                                    {% elif item.history_change_operation == "D" %}
-                                        {{ badge('Removed', 'red') }}
-                                    {% endif %}
-                                </td>
-                                <td class="p-4 text-sm font-normal text-gray-500 dark:text-gray-400">
-                                    {{ attribute_pill(item.attribute_key, item.attribute_value) }}
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="{{ card }}">
+            <h5 class="{{ card_title }}">Identity details</h5>
+            <dl class="p-4 space-y-3">
+                {% for name, content, identifier in identity %}
+                <div>
+                    <dt class="{{ lbl }}">{{ name }}</dt>
+                    {# machine identifiers render monospace so they read and copy exactly #}
+                    <dd class="{{ val }} break-all {{ 'font-mono text-[13px]' if identifier and content }}">{{ content or '-' }}</dd>
                 </div>
-            </div>
+                {% endfor %}
+            </dl>
+        </div>
+        <div class="{{ card }}">
+            <h5 class="{{ card_title }}">Record details</h5>
+            <dl class="p-4 space-y-3">
+                <div>
+                    <dt class="{{ lbl }}">Created</dt>
+                    <dd class="{{ val }}">{{ full_time(principal.record_created_date) }}<div class="text-xs text-gray-500 dark:text-gray-400">{{ ago(principal.record_created_date) }}</div></dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Updated</dt>
+                    <dd class="{{ val }}">{{ full_time(principal.record_updated_date) }}<div class="text-xs text-gray-500 dark:text-gray-400">{{ ago(principal.record_updated_date) }}</div></dd>
+                </div>
+            </dl>
         </div>
     </div>
-</div>
+
+    <div class="{{ card }}">
+        <h5 class="{{ card_title }}">Attributes <span class="font-normal text-gray-500 dark:text-gray-400">{{ principal.attributes | length }}</span></h5>
+        <div class="p-4">
+            {% if principal.attributes %}
+            <div class="flex flex-wrap">{{ attribute_pill_list(principal.attributes) }}</div>
+            {% else %}
+            <p class="text-sm text-gray-500 dark:text-gray-400">This principal has no attributes.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="{{ card }} overflow-hidden">
+        <h5 class="{{ card_title }}">Attribute history</h5>
+        {% if history %}
+        <table class="w-full text-sm text-left">
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+            {% for item in history %}
+            <tr>
+                <td class="px-4 py-3 w-28">
+                    {% if item.history_change_operation == "I" %}
+                        {{ badge('Added', 'green') }}
+                    {% elif item.history_change_operation == "U" %}
+                        {{ badge('Updated', 'yellow') }}
+                    {% elif item.history_change_operation == "D" %}
+                        {{ badge('Removed', 'red') }}
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3">{{ attribute_pill(item.attribute_key, item.attribute_value) }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <div class="text-gray-900 dark:text-white">{{ ago(item.history_record_created_date) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ full_time(item.history_record_created_date) }}</div>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="p-4 text-sm text-gray-500 dark:text-gray-400">No attribute changes recorded.</p>
+        {% endif %}
+    </div>
 </div>
