@@ -321,6 +321,34 @@ def test_redelivered_execution_skips_completed_and_cleans_crashed_running_steps(
     assert steps == [("a", "success"), ("b", "success")]
 
 
+def test_next_run_fails_runs_interrupted_by_a_restart(runner: WorkflowRunner) -> None:
+    # e.g. a beat-started run whose worker was killed: its redelivery creates a new row
+    stale_id = _add_dbo(
+        runner,
+        WorkflowExecutionDbo(workflow_name="nightly", trigger_type="cron", status="running"),
+    )
+    _add_dbo(
+        runner,
+        WorkflowStepExecutionDbo(
+            workflow_execution_id=stale_id, step_index=0, action="a", status="running"
+        ),
+    )
+    other_id = _add_dbo(
+        runner,
+        WorkflowExecutionDbo(workflow_name="timed", trigger_type="interval", status="running"),
+    )
+    with mock.patch.object(runner, "enqueue"):
+        assert runner.run("nightly", trigger_type="cron") is True
+
+    execution, steps = _execution(runner, stale_id)
+    assert (execution.status, execution.error) == ("failure", "run interrupted")
+    assert execution.completed_at is not None
+    assert steps == [("a", "failure")]
+    # other workflows hold their own lock, so their runs are left alone
+    assert _execution(runner, other_id)[0].status == "running"
+    assert _execution(runner, _latest_execution_id(runner, "nightly"))[0].status == "success"
+
+
 def test_runs_of_the_same_workflow_wait_for_each_other(runner: WorkflowRunner) -> None:
     started, release = threading.Event(), threading.Event()
     runner.actions["a"].side_effect = lambda **_: (started.set(), release.wait(10))
