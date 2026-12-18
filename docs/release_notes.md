@@ -6,6 +6,7 @@
 ### Features
 
 - The principal detail drawer now displays the user name and presents external ID, Moat user ID, Trino username, Entra object ID, and Redshift username in a separate identity-details section.
+- The principal detail drawer shows when each principal record was created and last updated.
 
 ### Fixes
 

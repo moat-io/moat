@@ -41,6 +41,11 @@ def test_principal_detail_does_not_reinitialise_flowbite(
     assert "entra-detail-user" in response_text
     assert "Redshift username" in response_text
     assert "redshift-detail-user" in response_text
+    assert "Record details" in response_text
+    assert "Created" in response_text
+    assert "Updated" in response_text
+    assert 'class="full-timestamp" data-time="' in response_text
+    assert 'class="timeago" data-time="' in response_text
     # re-running Flowbite replaces the open drawer, losing its backdrop and outside-click close
     assert "HX-Trigger-After-Swap" not in response.headers
 

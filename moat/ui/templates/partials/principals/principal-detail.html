@@ -67,6 +67,30 @@
         </dl>
     </div>
 
+    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
+        <h5 class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Record details</h5>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Created</dt>
+                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                    <span class="full-timestamp" data-time="{{ principal.record_created_date.isoformat() }}"></span>
+                    <span class="block text-gray-500 dark:text-gray-400">
+                        <span class="timeago" data-time="{{ principal.record_created_date.isoformat() }}"></span>
+                    </span>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Updated</dt>
+                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                    <span class="full-timestamp" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
+                    <span class="block text-gray-500 dark:text-gray-400">
+                        <span class="timeago" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
+                    </span>
+                </dd>
+            </div>
+        </dl>
+    </div>
+
     <div>
         <h5 class="mb-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Attributes</h5>
         <div class="flex flex-wrap">
