@@ -11,7 +11,7 @@
         <div class="text-sm font-normal text-gray-500 dark:text-gray-400">{{ principal.user_name }}</div>
     </td>
     <td class="moat-cell whitespace-nowrap">
-        {{ badge(principal.source_type | capitalize, 'green') }}
+        {{ badge(principal.source_type, 'green') }}
         {% if principal.active == false %}
         {{ badge('Inactive', 'red') }}
         {% endif %}

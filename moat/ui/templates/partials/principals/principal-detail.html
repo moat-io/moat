@@ -16,7 +16,7 @@
             </div>
             <div>
                 <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Source</dt>
-                <dd class="mt-0.5 text-gray-900 dark:text-white">{{ principal.source_type | capitalize }}</dd>
+                <dd class="mt-0.5 text-gray-900 dark:text-white">{{ principal.source_type }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Status</dt>
@@ -29,8 +29,64 @@
                 </dd>
             </div>
             <div>
-                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">Fully qualified name</dt>
-                <dd class="mt-0.5 text-gray-900 break-all dark:text-white">{{ principal.fq_name }}</dd>
+                <dt class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">User name</dt>
+                <dd class="mt-0.5 text-gray-900 break-all dark:text-white">{{ principal.user_name or '-' }}</dd>
+            </div>
+        </dl>
+    </div>
+
+    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
+        <h5 class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Identity details</h5>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">External ID</dt>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.external_id or '-' }}</dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Moat user ID</dt>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.source_uid or '-' }}</dd>
+            </div>
+            {% if principal.trino_username is not none %}
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Trino username</dt>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.trino_username }}</dd>
+            </div>
+            {% endif %}
+            {% if principal.entra_object_id is not none %}
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Entra object ID</dt>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.entra_object_id }}</dd>
+            </div>
+            {% endif %}
+            {% if principal.redshift_username is not none %}
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Redshift username</dt>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.redshift_username }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+    </div>
+
+    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
+        <h5 class="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">Record details</h5>
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Created</dt>
+                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                    <span class="full-timestamp" data-time="{{ principal.record_created_date.isoformat() }}"></span>
+                    <span class="block text-gray-500 dark:text-gray-400">
+                        <span class="timeago" data-time="{{ principal.record_created_date.isoformat() }}"></span>
+                    </span>
+                </dd>
+            </div>
+            <div>
+                <dt class="text-gray-500 dark:text-gray-400">Updated</dt>
+                <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                    <span class="full-timestamp" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
+                    <span class="block text-gray-500 dark:text-gray-400">
+                        <span class="timeago" data-time="{{ principal.record_updated_date.isoformat() }}"></span>
+                    </span>
+                </dd>
             </div>
         </dl>
     </div>
