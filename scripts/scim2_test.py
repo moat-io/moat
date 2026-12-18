@@ -55,6 +55,10 @@ def assert_error(response: requests.Response, status: int) -> None:
     logger.info("Validated SCIM error response for HTTP %s", status)
 
 
+def print_test_separator() -> None:
+    print(file=sys.stderr)
+
+
 def main() -> int:
     logger.info("Loading SCIM test settings")
     load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
@@ -112,7 +116,8 @@ def main() -> int:
     with requests.Session() as client:
         try:
             # SCIM assigns the resource id; externalId remains source-owned data.
-            logger.info("Step 1/8: POST a new User (externalId=%s)", external_id)
+            print_test_separator()
+            logger.info("Step 1/10: POST a new User (externalId=%s)", external_id)
             response = client.post(
                 users_url,
                 headers=headers,
@@ -133,7 +138,8 @@ def main() -> int:
             assert_resource(created_user, expected_user | {"id": user_id})
 
             # The source identifier must not be accepted a second time.
-            logger.info("Step 2/8: POST another User with duplicate externalId")
+            print_test_separator()
+            logger.info("Step 2/10: POST another User with duplicate externalId")
             duplicate_user = expected_user | {
                 "userName": f"scim2-duplicate-{run_id}",
                 "email": f"scim2-duplicate-{run_id}@example.invalid",
@@ -153,8 +159,30 @@ def main() -> int:
                     created_ids.add(duplicate_created)
             assert_error(response, 409)
 
+            print_test_separator()
+            logger.info("Step 3/10: POST another User with duplicate userName")
+            duplicate_username_user = expected_user | {
+                "externalId": f"{external_id}-username-conflict",
+                "email": f"scim2-duplicate-username-{run_id}@example.invalid",
+            }
+            response = client.post(
+                users_url,
+                headers=headers,
+                json=duplicate_username_user,
+                timeout=args.timeout,
+            )
+            logger.info(
+                "Duplicate userName POST returned HTTP %s", response.status_code
+            )
+            if response.status_code == 201:
+                duplicate_created = response.json().get("id")
+                if isinstance(duplicate_created, str) and duplicate_created:
+                    created_ids.add(duplicate_created)
+            assert_error(response, 409)
+
             # PUT replaces the existing representation; its path owns the id.
-            logger.info("Step 3/8: PUT update for existing User id=%s", user_id)
+            print_test_separator()
+            logger.info("Step 4/10: PUT update for existing User id=%s", user_id)
             updated_user = expected_user | {
                 "name": {"givenName": "Updated", "familyName": "SCIM"},
                 "active": False,
@@ -179,46 +207,42 @@ def main() -> int:
             )
             logger.info("Existing User update payload validated")
 
-            # The service supports creating a resource by PUT to a missing path.
-            logger.info("Step 4/8: PUT create for a non-existent User")
-            upsert_user = expected_user | {
-                "externalId": f"{external_id}-put",
-                "userName": f"scim2-put-{run_id}",
-                "email": f"scim2-put-{run_id}@example.invalid",
-                "id": client_supplied_id,
+            # PUT to an unknown id must not create a User.
+            print_test_separator()
+            logger.info("Step 5/10: PUT to a random, non-existent User id")
+            requested_id = str(uuid.uuid4())
+            put_missing_user = expected_user | {
+                "externalId": f"{external_id}-missing-put",
+                "userName": f"scim2-missing-put-{run_id}",
+                "email": f"scim2-missing-put-{run_id}@example.invalid",
             }
-            requested_id = f"missing-{run_id}"
-            logger.info(
-                "Missing path id=%s; supplied body id=%s",
-                requested_id,
-                client_supplied_id,
-            )
+            logger.info("PUT path id=%s", requested_id)
             response = client.put(
                 f"{users_url}/{requested_id}",
                 headers=headers,
-                json=upsert_user,
+                json=put_missing_user,
                 timeout=args.timeout,
             )
-            logger.info("PUT create returned HTTP %s", response.status_code)
-            assert response.status_code == 201, (
-                f"Expected HTTP 201 when PUT creates a User, got "
-                f"{response.status_code}: {response.text}"
+            logger.info("PUT to missing User id returned HTTP %s", response.status_code)
+            if response.status_code == 201:
+                unexpectedly_created_id = response.json().get("id")
+                if isinstance(unexpectedly_created_id, str) and unexpectedly_created_id:
+                    created_ids.add(unexpectedly_created_id)
+            assert_error(response, 404)
+            missing_put_get = client.get(
+                f"{users_url}/{requested_id}",
+                headers=headers,
+                timeout=args.timeout,
             )
-            assert_scim_content_type(response)
-            upserted_user = response.json()
-            upserted_id = upserted_user.get("id")
-            assert isinstance(upserted_id, str) and upserted_id, upserted_user
-            assert upserted_id not in {requested_id, client_supplied_id}, upserted_user
-            created_ids.add(upserted_id)
-            logger.info("PUT created User with server-assigned id=%s", upserted_id)
-            assert_resource(
-                upserted_user,
-                {key: value for key, value in upsert_user.items() if key != "id"}
-                | {"id": upserted_id},
+            logger.info(
+                "GET after PUT to missing User id returned HTTP %s",
+                missing_put_get.status_code,
             )
+            assert_error(missing_put_get, 404)
 
             # A SCIM ListResponse reports its schema, pagination, count, and resources.
-            logger.info("Step 5/8: GET Users list (startIndex=1, count=10000)")
+            print_test_separator()
+            logger.info("Step 6/10: GET Users list (startIndex=1, count=10000)")
             response = client.get(
                 users_url,
                 headers=headers,
@@ -237,17 +261,17 @@ def main() -> int:
             assert (
                 listing.get("itemsPerPage") == 10000
             ), "ListResponse itemsPerPage should equal the number 10000"
-            assert listing.get("totalResults", 0) >= 2, listing
+            assert listing.get("totalResults", 0) >= 1, listing
             resources_by_id = {
                 resource.get("id"): resource
                 for resource in listing.get("Resources", [])
             }
             assert_resource(resources_by_id[user_id], updated_user | {"id": user_id})
-            assert_resource(
-                resources_by_id[upserted_id],
-                {key: value for key, value in upsert_user.items() if key != "id"}
-                | {"id": upserted_id},
-            )
+            assert all(
+                resource.get("externalId") != put_missing_user["externalId"]
+                and resource.get("userName") != put_missing_user["userName"]
+                for resource in listing.get("Resources", [])
+            ), "PUT to a missing id must not create a User"
             logger.info(
                 "ListResponse validated: totalResults=%s, itemsPerPage=%s, "
                 "returned Resources=%s",
@@ -256,16 +280,47 @@ def main() -> int:
                 len(listing.get("Resources", [])),
             )
 
-            # GET returns each created resource as a SCIM User representation.
-            logger.info("Step 6/8: GET each created User")
-            for resource_id, expected in (
-                (user_id, updated_user | {"id": user_id}),
-                (
-                    upserted_id,
-                    {key: value for key, value in upsert_user.items() if key != "id"}
-                    | {"id": upserted_id},
-                ),
+            # Each supported SCIM equality filter should return the matching User.
+            print_test_separator()
+            logger.info("Step 7/10: GET Users with each supported eq filter")
+            for attribute, value in (
+                ("externalId", external_id),
+                ("userName", updated_user["userName"]),
+                ("email", updated_user["email"]),
+                ("active", "false"),
             ):
+                print_test_separator()
+                filter_value = value if attribute == "active" else f'"{value}"'
+                filter_expression = f"{attribute} eq {filter_value}"
+                response = client.get(
+                    users_url,
+                    headers=headers,
+                    params={"filter": filter_expression},
+                    timeout=args.timeout,
+                )
+                logger.info(
+                    "GET Users with filter %s returned HTTP %s",
+                    filter_expression,
+                    response.status_code,
+                )
+                assert response.status_code == 200, (
+                    f"Expected HTTP 200 for filter {filter_expression}, "
+                    f"got {response.status_code}: {response.text}"
+                )
+                assert_scim_content_type(response)
+                filtered_listing = response.json()
+                assert LIST_RESPONSE_SCHEMA in filtered_listing.get(
+                    "schemas", []
+                ), filtered_listing
+                assert filtered_listing.get("totalResults") == 1, filtered_listing
+                assert filtered_listing.get("Resources") == [
+                    updated_user | {"id": user_id}
+                ], filtered_listing
+
+            # GET returns each created resource as a SCIM User representation.
+            print_test_separator()
+            logger.info("Step 8/10: GET each created User")
+            for resource_id, expected in ((user_id, updated_user | {"id": user_id}),):
                 response = client.get(
                     f"{users_url}/{resource_id}",
                     headers=headers,
@@ -283,7 +338,8 @@ def main() -> int:
                 assert_scim_content_type(response)
                 assert_resource(response.json(), expected)
 
-            logger.info("Step 7/8: verify 404 responses for an unknown User id")
+            print_test_separator()
+            logger.info("Step 9/10: verify 404 responses for an unknown User id")
             missing_id = f"missing-{uuid.uuid4().hex}"
             missing_get = client.get(
                 f"{users_url}/{missing_id}",
@@ -302,8 +358,9 @@ def main() -> int:
             )
             assert_error(missing_delete, 404)
 
-            logger.info("Step 8/8: DELETE created Users")
-            for resource_id in (user_id, upserted_id):
+            print_test_separator()
+            logger.info("Step 10/10: DELETE created Users")
+            for resource_id in (user_id,):
                 logger.info("Deleting User id=%s", resource_id)
                 response = client.delete(
                     f"{users_url}/{resource_id}",

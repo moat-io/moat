@@ -9,7 +9,7 @@ logger: Logger = get_logger("authenticator")
 def _get_bearer_token(http_request):
     try:
         return http_request.headers.get("Authorization").split(" ")[1]
-    except AttributeError:
+    except (AttributeError, IndexError):
         abort(400, description="Authorization header missing or invalid")
 
 

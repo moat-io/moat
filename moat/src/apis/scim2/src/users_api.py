@@ -1,5 +1,7 @@
 from app_logger import Logger, get_logger
 from flask import Blueprint, jsonify, make_response, request, Response, g
+import json
+import re
 import uuid
 from apis.common import authenticate
 
@@ -11,9 +13,40 @@ from .scim_api_config import api_config
 logger: Logger = get_logger("scim2.users_api")
 bp = Blueprint("scim2_users", __name__, url_prefix=api_config.url_prefix + "Users")
 
+USER_FILTER_PATTERN = re.compile(
+    r"^\s*([A-Za-z][A-Za-z0-9]*)\s+([A-Za-z]+)\s+(.+?)\s*$"
+)
+
 
 def create_id() -> str:
     return str(uuid.uuid4())
+
+
+def parse_user_filter(filter_expression: str) -> tuple[str, str | bool]:
+    match = USER_FILTER_PATTERN.fullmatch(filter_expression)
+    if not match:
+        raise ValueError("Invalid SCIM user filter")
+
+    attribute, operator, raw_value = match.groups()
+    attribute = attribute.lower()
+    if attribute not in {"externalid", "username", "email", "active"}:
+        raise ValueError("Unsupported SCIM user filter attribute")
+    if operator.lower() != "eq":
+        raise ValueError("Unsupported SCIM user filter operator")
+
+    if attribute == "active":
+        value = raw_value.lower()
+        if value not in {"true", "false"}:
+            raise ValueError("The active filter value must be true or false")
+        return attribute, value == "true"
+
+    try:
+        value = json.loads(raw_value)
+    except json.JSONDecodeError as error:
+        raise ValueError("String filter values must be quoted") from error
+    if not isinstance(value, str):
+        raise ValueError("String filter values must be quoted")
+    return attribute, value
 
 
 @bp.route("", methods=["GET"])
@@ -22,6 +55,21 @@ def get_users():
     # TODO validate these
     start_index: int = int(request.args.get("startIndex", 1))
     count: int = int(request.args.get("count", 10000))
+    filter_expression = request.args.get("filter")
+    try:
+        filter_attribute, filter_value = (
+            parse_user_filter(filter_expression) if filter_expression else (None, None)
+        )
+    except ValueError as error:
+        error_payload = {
+            "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+            "detail": str(error),
+            "status": 400,
+        }
+        response: Response = make_response(jsonify(error_payload), 400)
+        response.headers["Content-Type"] = "application/scim+json"
+        return response
+
     logger.info("Listing SCIM Users: startIndex=%s count=%s", start_index, count)
 
     with g.database.Session.begin() as session:
@@ -29,6 +77,8 @@ def get_users():
             session=session,
             offset=start_index - 1,
             count=count,
+            filter_attribute=filter_attribute,
+            filter_value=filter_value,
         )
 
         users = {

@@ -85,12 +85,12 @@
                     <li>
                         <button type="button"
                                 class="flex items-center w-full p-2 text-base text-gray-900 transition duration-75 rounded-lg group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
-                                aria-controls="dropdown-admin" data-collapse-toggle="dropdown-admin" aria-expanded="false">
+                                aria-controls="dropdown-opa" data-collapse-toggle="dropdown-opa" aria-expanded="false">
                             <svg class="w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
                                  fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd" d="M10 1.5 2.5 4v5.5c0 4.1 2.8 7.8 7.5 9 4.7-1.2 7.5-4.9 7.5-9V4L10 1.5Zm3.2 6.8a1 1 0 0 1 0 1.4l-3.5 3.5a1 1 0 0 1-1.4 0l-1.5-1.5a1 1 0 1 1 1.4-1.4l.8.8 2.8-2.8a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"></path>
                             </svg>
-                            <span class="flex-1 ml-3 text-left whitespace-nowrap" sidebar-toggle-item>Admin</span>
+                            <span class="flex-1 ml-3 text-left whitespace-nowrap" sidebar-toggle-item>OPA</span>
                             <svg sidebar-toggle-item class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"
                                  xmlns="http://www.w3.org/2000/svg">
                                 <path fill-rule="evenodd"
@@ -98,7 +98,36 @@
                                       clip-rule="evenodd"></path>
                             </svg>
                         </button>
-                        <ul id="dropdown-admin" class="hidden py-2 space-y-2">
+                        <ul id="dropdown-opa" class="hidden py-2 space-y-2">
+                            <li>
+                                <a href="/bundles/"
+                                   hx-get="/bundles/"
+                                   hx-target="#main"
+                                   hx-push-url="true"
+                                   data-moat-nav
+                                   class="flex items-center p-2 text-base text-gray-900 aria-[current=page]:bg-gray-100 dark:aria-[current=page]:bg-gray-700 aria-[current=page]:font-semibold transition duration-75 rounded-lg pl-11 group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">Bundles</a>
+                            </li>
+                        </ul>
+                    </li>
+                    {% endif %}
+                    {% if user_role >= Role.PRIVILEGED %}
+                    <li>
+                        <button type="button"
+                                class="flex items-center w-full p-2 text-base text-gray-900 transition duration-75 rounded-lg group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+                                aria-controls="dropdown-rbac" data-collapse-toggle="dropdown-rbac" aria-expanded="false">
+                            <svg class="w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
+                                 fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" d="M10 2a5 5 0 00-5 5v2H4a2 2 0 00-2 2v5a2 2 0 002 2h12a2 2 0 002-2v-5a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm3 7V7a3 3 0 00-6 0v2h6zm-4 4a1 1 0 112 0v2a1 1 0 11-2 0v-2z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span class="flex-1 ml-3 text-left whitespace-nowrap" sidebar-toggle-item>RBAC</span>
+                            <svg sidebar-toggle-item class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"
+                                 xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd"
+                                      d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                                      clip-rule="evenodd"></path>
+                            </svg>
+                        </button>
+                        <ul id="dropdown-rbac" class="hidden py-2 space-y-2">
                             <li>
                                 <a href="/acls/"
                                    hx-get="/acls/"
@@ -115,14 +144,25 @@
                                    data-moat-nav
                                    class="flex items-center p-2 text-base text-gray-900 aria-[current=page]:bg-gray-100 dark:aria-[current=page]:bg-gray-700 aria-[current=page]:font-semibold transition duration-75 rounded-lg pl-11 group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">ETag Comparison</a>
                             </li>
-                            <li>
-                                <a href="/bundles/"
-                                   hx-get="/bundles/"
-                                   hx-target="#main"
-                                   hx-push-url="true"
-                                   data-moat-nav
-                                   class="flex items-center p-2 text-base text-gray-900 aria-[current=page]:bg-gray-100 dark:aria-[current=page]:bg-gray-700 aria-[current=page]:font-semibold transition duration-75 rounded-lg pl-11 group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">OPA Bundles</a>
-                            </li>
+                        </ul>
+                    </li>
+                    <li>
+                        <button type="button"
+                                class="flex items-center w-full p-2 text-base text-gray-900 transition duration-75 rounded-lg group hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700"
+                                aria-controls="dropdown-admin" data-collapse-toggle="dropdown-admin" aria-expanded="false">
+                            <svg class="w-6 h-6 text-gray-500 transition duration-75 group-hover:text-gray-900 dark:text-gray-400 dark:group-hover:text-white"
+                                 fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span class="flex-1 ml-3 text-left whitespace-nowrap" sidebar-toggle-item>Admin</span>
+                            <svg sidebar-toggle-item class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"
+                                 xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd"
+                                      d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                                      clip-rule="evenodd"></path>
+                            </svg>
+                        </button>
+                        <ul id="dropdown-admin" class="hidden py-2 space-y-2">
                             <li>
                                 <a href="/workflows/"
                                    hx-get="/workflows/"

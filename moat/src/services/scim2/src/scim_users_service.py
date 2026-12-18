@@ -2,6 +2,7 @@ from typing import Tuple
 import copy
 from app_logger import Logger, get_logger
 from models import PrincipalDbo, PrincipalAttributeDbo
+from sqlalchemy import func
 from .scim_config import ScimConfig
 from .scim_service_base import ScimServiceBase
 
@@ -37,12 +38,26 @@ class ScimUsersService(ScimServiceBase):
         session,
         offset: int,
         count: int,
+        filter_attribute: str | None = None,
+        filter_value: str | bool | None = None,
     ) -> Tuple[int, list[PrincipalDbo]]:
-        total_count: int = session.query(PrincipalDbo).count()
-        groups: list[PrincipalDbo] = (
-            session.query(PrincipalDbo).offset(offset).limit(count).all()
-        )
-        return total_count, groups
+        query = session.query(PrincipalDbo)
+        if filter_attribute is not None:
+            attribute_columns = {
+                "externalid": PrincipalDbo.external_id,
+                "username": PrincipalDbo.user_name,
+                "email": PrincipalDbo.email,
+                "active": PrincipalDbo.active,
+            }
+            column = attribute_columns[filter_attribute]
+            if filter_attribute == "active":
+                query = query.filter(column == filter_value)
+            else:
+                query = query.filter(func.lower(column) == str(filter_value).lower())
+
+        total_count: int = query.count()
+        users: list[PrincipalDbo] = query.offset(offset).limit(count).all()
+        return total_count, users
 
     @staticmethod
     def to_scim_payload(principal: PrincipalDbo) -> dict:

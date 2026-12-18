@@ -1,11 +1,42 @@
 # Release Notes
 
-## 0.36.1
+## 0.38.1
 
 ### Fixes
 
 - Workflow runs interrupted by a worker restart (or a killed Kubernetes Job) no longer stay `running` forever: the
   next run of the same workflow marks them, and their running steps, as `failure` with the error `run interrupted`.
+
+## 0.38.0
+
+### Features
+
+- The principal detail drawer now displays the user name and presents external ID, Moat user ID, Trino username, Entra object ID, and Redshift username in a separate identity-details section.
+- The principal detail drawer shows when each principal record was created and last updated.
+
+### Fixes
+
+- Trino username, Entra object ID, and Redshift username are omitted from identity details when their values are null.
+- Missing or malformed bearer authorization headers now return HTTP 400 instead of an unhandled server error.
+- Principal source badges preserve the source type's configured casing.
+
+## 0.37.0
+
+### Features
+
+- `GET /Users` supports SCIM `eq` filters on `externalId`, `userName`, `email` and
+  `active`, alongside the existing `startIndex` and `count` pagination parameters.
+  String comparisons are case-insensitive; invalid or unsupported filters return
+  `400`. See [SCIM provisioning](provisioning/scim.md#user-list-query-parameters).
+
+## 0.37.0
+
+### Features
+
+- `GET /Users` supports SCIM `eq` filters on `externalId`, `userName`, `email` and
+  `active`, alongside the existing `startIndex` and `count` pagination parameters.
+  String comparisons are case-insensitive; invalid or unsupported filters return
+  `400`. See [SCIM provisioning](provisioning/scim.md#user-list-query-parameters).
 
 ## 0.36.0
 
