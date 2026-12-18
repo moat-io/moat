@@ -43,3 +43,28 @@ def test_principal_detail_does_not_reinitialise_flowbite(
     assert "redshift-detail-user" in response_text
     # re-running Flowbite replaces the open drawer, losing its backdrop and outside-click close
     assert "HX-Trigger-After-Swap" not in response.headers
+
+
+def test_principal_detail_omits_null_identity_fields(
+    flask_test_client: FlaskClient, database_empty: Database
+) -> None:
+    with database_empty.Session.begin() as session:
+        principal: PrincipalDbo = PrincipalDbo()
+        principal.fq_name = "detail_user"
+        principal.first_name = "Detail"
+        principal.last_name = "User"
+        principal.user_name = "detail_user"
+        principal.source_type = "test"
+        session.add(principal)
+        session.flush()
+        principal_id: int = principal.principal_id
+
+    response = flask_test_client.get(
+        f"/principals/{principal_id}/detail", headers={"HX-Request": "true"}
+    )
+
+    assert response.status_code == 200
+    response_text = response.get_data(as_text=True)
+    assert "Trino username" not in response_text
+    assert "Entra object ID" not in response_text
+    assert "Redshift username" not in response_text

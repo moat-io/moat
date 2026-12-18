@@ -46,18 +46,24 @@
                 <dt class="text-gray-500 dark:text-gray-400">Moat user ID</dt>
                 <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.source_uid or '-' }}</dd>
             </div>
+            {% if principal.trino_username is not none %}
             <div>
                 <dt class="text-gray-500 dark:text-gray-400">Trino username</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.trino_username or '-' }}</dd>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.trino_username }}</dd>
             </div>
+            {% endif %}
+            {% if principal.entra_object_id is not none %}
             <div>
                 <dt class="text-gray-500 dark:text-gray-400">Entra object ID</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.entra_object_id or '-' }}</dd>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.entra_object_id }}</dd>
             </div>
+            {% endif %}
+            {% if principal.redshift_username is not none %}
             <div>
                 <dt class="text-gray-500 dark:text-gray-400">Redshift username</dt>
-                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.redshift_username or '-' }}</dd>
+                <dd class="mt-0.5 text-gray-700 break-all dark:text-gray-300">{{ principal.redshift_username }}</dd>
             </div>
+            {% endif %}
         </dl>
     </div>
 

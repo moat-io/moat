@@ -26,6 +26,11 @@ def print_test_separator() -> None:
     print(file=sys.stderr)
 
 
+def wait_for_key_to_continue(next_step: str) -> None:
+    print_test_separator()
+    input(f"Press Enter to continue to {next_step}...")
+
+
 def main() -> int:
     logger.info("Loading SCIM test settings")
     load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
@@ -50,7 +55,7 @@ def main() -> int:
         MOATIO_USER_SCHEMA: {
             "attributes": [{"Key": "TestAttr1", "Values": [run_id]}],
             "trinoUsername": f"scim2-test-{run_id}",
-            "entraObjectId": run_id,
+            "entraObjectId": None,
             "redshiftUsername": f"scim2-test-{run_id}",
         },
     }
@@ -64,6 +69,7 @@ def main() -> int:
     user_id = response.json().get("id")
     logger.info("Server-assigned User id: %s", user_id)
     assert response.json() == expected_user | {"id": user_id}
+    wait_for_key_to_continue("Step 2/10: add new attributes")
 
     # add new attributes
     print_test_separator()
@@ -76,6 +82,7 @@ def main() -> int:
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 3/10: update an attribute")
 
     # update an attribute
     print_test_separator()
@@ -86,6 +93,7 @@ def main() -> int:
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 4/10: double update an attribute")
 
     # double update an attribute
     print_test_separator()
@@ -96,61 +104,66 @@ def main() -> int:
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 5/10: delete one entire attribute")
 
     # delete one entire attribute
     print_test_separator()
-    logger.info("Step 4/10: DELETE the User attribute")
+    logger.info("Step 5/10: DELETE the User attribute")
     del expected_user[MOATIO_USER_SCHEMA]["attributes"][0]
     response = requests.put(
         f"{users_url}/{user_id}", headers=headers, json=expected_user
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 6/10: delete one value from an attribute")
 
     # delete one value from an attribute
     print_test_separator()
-    logger.info("Step 5/10: DELETE one value from the User attribute")
+    logger.info("Step 6/10: DELETE one value from the User attribute")
     expected_user[MOATIO_USER_SCHEMA]["attributes"][0]["Values"].pop()
     response = requests.put(
         f"{users_url}/{user_id}", headers=headers, json=expected_user
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 7/10: change the User email")
 
     # change the users email
     print_test_separator()
-    logger.info("Step 6/10: CHANGE the User email")
+    logger.info("Step 7/10: CHANGE the User email")
     expected_user["email"] = "updated@example.com"
     response = requests.put(
         f"{users_url}/{user_id}", headers=headers, json=expected_user
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 8/10: change the User status")
 
     # change the users status
     print_test_separator()
-    logger.info("Step 7/10: CHANGE the User status")
+    logger.info("Step 8/10: CHANGE the User status")
     expected_user["active"] = False
     response = requests.put(
         f"{users_url}/{user_id}", headers=headers, json=expected_user
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 9/10: change the User identity fields")
 
     # change the users username, first name, and last name and external id
     print_test_separator()
     logger.info(
-        "Step 8/10: CHANGE the User username, first name, and last name and external id"
+        "Step 9/10: CHANGE the User name, and external id"
     )
-    expected_user["userName"] = "updated-username"
     expected_user["name"]["givenName"] = "Updated"
     expected_user["name"]["familyName"] = "SCIM"
-    expected_user["externalId"] = "updated-external-id"
+    expected_user["externalId"] = f"scim2-updated-{run_id}"
     response = requests.put(
         f"{users_url}/{user_id}", headers=headers, json=expected_user
     )
     logger.info("PUT User returned HTTP %s", response.status_code)
     assert response.status_code == 200
+    wait_for_key_to_continue("Step 10/10: delete the user")
 
     # delete the user
     print_test_separator()

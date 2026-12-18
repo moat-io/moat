@@ -6,6 +6,12 @@
 
 - The principal detail drawer now displays the user name and presents external ID, Moat user ID, Trino username, Entra object ID, and Redshift username in a separate identity-details section.
 
+### Fixes
+
+- Trino username, Entra object ID, and Redshift username are omitted from identity details when their values are null.
+- Missing or malformed bearer authorization headers now return HTTP 400 instead of an unhandled server error.
+- Principal source badges preserve the source type's configured casing.
+
 ## 0.37.0
 
 ### Features
