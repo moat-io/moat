@@ -36,11 +36,12 @@
                             Attributes
                         </th>
                         {% endif %}
+                        <th scope="col" class="moat-cell"></th>
                     </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
                     {% if initial_load %}
-                        {{ table_skeleton(3 + (0 if compact else 1) + (1 if query_state.scope == "tables" else 0)) }}
+                        {{ table_skeleton(4 + (0 if compact else 1) + (1 if query_state.scope == "tables" else 0)) }}
                     {% else %}
                         {% include 'partials/resources/resources-table-tr.html' %}
                     {% endif %}

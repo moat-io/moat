@@ -1,0 +1,114 @@
+{% from "partials/common/macro-attribute-pill.html" import attribute_pill %}
+{% from "partials/common/macro-attribute-pill-list.html" import attribute_pill_list %}
+{% from "partials/common/badge.html" import badge %}
+
+{% set card = "bg-white border border-gray-200 rounded-lg shadow-xs dark:bg-gray-800 dark:border-gray-700" %}
+{% set card_title = "px-4 py-3 text-sm font-semibold text-gray-900 border-b border-gray-200 bg-gray-50 rounded-t-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" %}
+{% set lbl = "text-xs text-gray-500 dark:text-gray-400" %}
+{% set val = "mt-0.5 text-sm text-gray-900 dark:text-white" %}
+{% set object_parts = resource.fq_name.split('.') %}
+
+{% macro full_time(time) %}<span class="full-timestamp" data-time="{{ time.isoformat() }}"></span>{% endmacro %}
+{% macro ago(time) %}<span class="timeago" data-time="{{ time.isoformat() }}"></span>{% endmacro %}
+
+<div class="space-y-4">
+    <div class="{{ card }} p-5 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+            <h4 class="text-xl font-semibold text-gray-900 break-all dark:text-white">{{ object_parts[-1] }}</h4>
+            <p class="text-sm text-gray-500 break-all dark:text-gray-400">{{ resource.fq_name }}</p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-y-1">
+            {{ badge(resource.object_type | capitalize, 'green') }}
+            {% if resource.active %}{{ badge('Active', 'green') }}{% else %}{{ badge('Inactive', 'red') }}{% endif %}
+        </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="{{ card }}">
+            <h5 class="{{ card_title }}">Object details</h5>
+            <dl class="p-4 space-y-3">
+                {% if resource.object_type == "table" %}
+                <div>
+                    <dt class="{{ lbl }}">Platform</dt>
+                    <dd class="{{ val }}">{{ resource.platform or '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Database</dt>
+                    <dd class="{{ val }} break-all">{{ object_parts[-3] if object_parts | length >= 3 else '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Schema</dt>
+                    <dd class="{{ val }} break-all">{{ object_parts[-2] if object_parts | length >= 2 else '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Table</dt>
+                    <dd class="{{ val }} break-all">{{ object_parts[-1] or '-' }}</dd>
+                </div>
+                {% else %}
+                <div>
+                    <dt class="{{ lbl }}">Platform</dt>
+                    <dd class="{{ val }}">{{ resource.platform or '-' }}</dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Object name</dt>
+                    <dd class="{{ val }} break-all font-mono text-[13px]">{{ resource.fq_name }}</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </div>
+        <div class="{{ card }}">
+            <h5 class="{{ card_title }}">Record details</h5>
+            <dl class="p-4 space-y-3">
+                <div>
+                    <dt class="{{ lbl }}">Created</dt>
+                    <dd class="{{ val }}">{{ full_time(resource.record_created_date) }}<div class="text-xs text-gray-500 dark:text-gray-400">{{ ago(resource.record_created_date) }}</div></dd>
+                </div>
+                <div>
+                    <dt class="{{ lbl }}">Updated</dt>
+                    <dd class="{{ val }}">{{ full_time(resource.record_updated_date) }}<div class="text-xs text-gray-500 dark:text-gray-400">{{ ago(resource.record_updated_date) }}</div></dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+
+    <div class="{{ card }}">
+        <h5 class="{{ card_title }}">Attributes <span class="font-normal text-gray-500 dark:text-gray-400">{{ resource.attributes | length }}</span></h5>
+        <div class="p-4">
+            {% if resource.attributes %}
+            <div class="flex flex-wrap">{{ attribute_pill_list(resource.attributes, 'resources') }}</div>
+            {% else %}
+            <p class="text-sm text-gray-500 dark:text-gray-400">This resource has no attributes.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="{{ card }} overflow-hidden">
+        <h5 class="{{ card_title }}">Attribute history</h5>
+        {% if history %}
+        <table class="w-full text-sm text-left">
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+            {% for item in history %}
+            <tr>
+                <td class="px-4 py-3 w-28">
+                    {% if item.history_change_operation == "I" %}
+                        {{ badge('Added', 'green') }}
+                    {% elif item.history_change_operation == "U" %}
+                        {{ badge('Updated', 'yellow') }}
+                    {% elif item.history_change_operation == "D" %}
+                        {{ badge('Removed', 'red') }}
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3">{{ attribute_pill(item.attribute_key, item.attribute_value) }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <div class="text-gray-900 dark:text-white">{{ ago(item.history_record_created_date) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ full_time(item.history_record_created_date) }}</div>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="p-4 text-sm text-gray-500 dark:text-gray-400">No attribute changes recorded.</p>
+        {% endif %}
+    </div>
+</div>
