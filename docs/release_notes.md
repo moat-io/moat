@@ -1,5 +1,12 @@
 # Release Notes
 
+## 0.40.0
+
+### Features
+
+- Resource rows now have a detail drawer with type-specific object details, record dates, attribute pills and attribute
+  history. Table resources show their platform, database, schema and table name.
+
 ## 0.39.0
 
 ### Features

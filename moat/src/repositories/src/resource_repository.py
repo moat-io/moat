@@ -187,11 +187,22 @@ class ResourceRepository(RepositoryBase):
 
     # TODO base class
     @staticmethod
-    def get_by_id(session, resource_id: int) -> ResourceDbo:
-        resource: ResourceDbo = (
+    def get_by_id(session, resource_id: int) -> ResourceDbo | None:
+        resource: ResourceDbo | None = (
             session.query(ResourceDbo).filter(ResourceDbo.id == resource_id).first()
         )
         return resource
+
+    @staticmethod
+    def get_resource_attribute_history(
+        session, fq_name: str
+    ) -> list[ResourceAttributeHistoryDbo]:
+        return (
+            session.query(ResourceAttributeHistoryDbo)
+            .filter(ResourceAttributeHistoryDbo.fq_name == fq_name)
+            .order_by(ResourceAttributeHistoryDbo.history_record_created_date.desc())
+            .all()
+        )
 
     @staticmethod
     def truncate_resource_staging_table(session) -> None:

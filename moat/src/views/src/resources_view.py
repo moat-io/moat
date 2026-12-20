@@ -1,6 +1,7 @@
 from flask import (
     Blueprint,
     Response,
+    abort,
     g,
     make_response,
     render_template,
@@ -151,4 +152,28 @@ def table(query: TableQueryVm):
     response.headers.set(
         "HX-Push-Url", query.view_url(url_for("resources.index_tables"))
     )
+    return response
+
+
+@bp.route("/<int:resource_id>/detail", methods=["GET"])
+def resource_detail(resource_id: int):
+    """Contents of the row detail drawer: the resource, its attributes and history."""
+    with g.database.Session.begin() as session:
+        resource = ResourcesController.get_resource_by_id(
+            session=session, resource_id=resource_id
+        )
+        if resource is None:
+            abort(404, "Resource not found")
+
+        history = ResourcesController.get_resource_attribute_history(
+            session=session, fq_name=resource.fq_name
+        )
+        response: Response = make_response(
+            render_template(
+                template_name_or_list="partials/resources/resource-detail.html",
+                resource=resource,
+                history=history,
+            )
+        )
+
     return response

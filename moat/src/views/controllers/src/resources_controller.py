@@ -1,7 +1,7 @@
 from typing import Tuple
 
 from app_logger import Logger, get_logger
-from models import AttributeDto, ResourceDbo
+from models import AttributeDto, ResourceAttributeHistoryDbo, ResourceDbo
 
 # from models.src.dtos.schema_dto import SchemaDto
 from repositories import ResourceRepository
@@ -55,6 +55,18 @@ class ResourcesController:
     def get_attribute_values(session, attribute_key: str) -> list[str]:
         return ResourceRepository.get_attribute_values(
             session=session, attribute_key=attribute_key
+        )
+
+    @staticmethod
+    def get_resource_by_id(session, resource_id: int) -> ResourceDbo | None:
+        return ResourceRepository.get_by_id(session=session, resource_id=resource_id)
+
+    @staticmethod
+    def get_resource_attribute_history(
+        session, fq_name: str
+    ) -> list[ResourceAttributeHistoryDbo]:
+        return ResourceRepository.get_resource_attribute_history(
+            session=session, fq_name=fq_name
         )
 
     @staticmethod
