@@ -6,7 +6,8 @@ import uuid
 from apis.common import authenticate
 
 from repositories import PrincipalRepository
-from models import PrincipalDbo
+from models import PrincipalDbo, PrincipalGroupMemberDbo
+from sqlalchemy import delete
 from services.scim2 import ScimExternalIdConflictError, ScimUsersService
 from .scim_api_config import api_config
 
@@ -285,6 +286,14 @@ def delete_user(user_id):
             )
             response.status_code = 404
         else:
+            # attributes and group memberships join on fq_name without a FK, so they are not deleted with the principal
+            for attribute in principal.attributes:
+                session.delete(attribute)
+            session.execute(
+                delete(PrincipalGroupMemberDbo).where(
+                    PrincipalGroupMemberDbo.member_fq_name == principal.fq_name
+                )
+            )
             session.delete(principal)
             session.commit()
             logger.info("Deleted SCIM User id=%s", user_id)

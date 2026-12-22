@@ -1,5 +1,12 @@
 # Release Notes
 
+## 0.40.1
+
+### Fixes
+
+- Deleting a SCIM user now also deletes their attributes and group memberships, which are linked by name rather than a
+  foreign key and were left behind, so a later user with the same name no longer inherits them.
+
 ## 0.40.0
 
 ### Features

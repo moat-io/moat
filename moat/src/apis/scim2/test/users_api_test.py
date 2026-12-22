@@ -5,7 +5,12 @@ from typing import Tuple
 import pytest
 
 from database import Database
-from models import PrincipalDbo
+from models import (
+    PrincipalAttributeDbo,
+    PrincipalDbo,
+    PrincipalGroupDbo,
+    PrincipalGroupMemberDbo,
+)
 from apis.scim2.src.scim_api_config import api_config
 
 MOATIO_SCHEMA = "urn:ietf:params:scim:schemas:extension:moatio:2.0:User"
@@ -364,6 +369,45 @@ def test_delete_user(flask_test_client: FlaskClient):
 
     assert response.status_code == 204
     assert response.headers["Content-Type"] == "application/scim+json"
+
+
+def test_delete_user_deletes_attributes_and_group_memberships(
+    flask_test_client: FlaskClient, database_empty: Database
+):
+    user_id: str = "delete-me"
+    user_data = ALICE_USER_DATA | {"userName": "delete.me"}
+    with patch("apis.scim2.src.users_api.create_id", return_value=user_id):
+        response = flask_test_client.post(
+            "/api/scim/v2/Users",
+            data=json.dumps(user_data),
+            content_type="application/json",
+            headers={"Authorization": "Bearer scim-token"},
+        )
+    assert response.status_code == 201
+    with database_empty.Session.begin() as session:
+        group = PrincipalGroupDbo(fq_name="delete.me.group", source_type="SCIM")
+        group.members.append(PrincipalGroupMemberDbo(member_fq_name="delete.me"))
+        session.add(group)
+
+    response = flask_test_client.delete(
+        f"/api/scim/v2/Users/{user_id}",
+        headers={"Authorization": "Bearer scim-token"},
+    )
+
+    assert response.status_code == 204
+    with database_empty.Session.begin() as session:
+        assert (
+            session.query(PrincipalAttributeDbo)
+            .filter(PrincipalAttributeDbo.fq_name == "delete.me")
+            .count()
+            == 0
+        )
+        assert (
+            session.query(PrincipalGroupMemberDbo)
+            .filter(PrincipalGroupMemberDbo.member_fq_name == "delete.me")
+            .count()
+            == 0
+        )
 
 
 def test_delete_user_not_found(flask_test_client: FlaskClient):
